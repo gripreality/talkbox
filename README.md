@@ -224,6 +224,34 @@ A 3.5-inch 480 × 320 panel marked **XPT2046** identifies its touch controller. 
 
 Follow the [panel setup guide](panel/README.md) after matching the actual controller, pins and driver to the panel and carrier. Once you have a dedicated framebuffer, the dashboard can show the IP address, service activity and hardware information. Tap to switch views when a supported touch device is configured. The installer deliberately leaves GPIO, SPI and overlays unchanged. A screen size alone does not identify the driver.
 
+## 5. Automated Powershell Install
+How to use it (Enable-TalkboxSSH.ps1)
+1. Flash the CM4 using Raspberry Pi Imager.
+2. Leave BOOT switched ON. If Windows ejects the drive, reconnect and run rpiboot again.
+3. Download the script and open PowerShell in its folder.
+4. Run:
+```
+Unblock-File .\Enable-TalkboxSSH.ps1
+.\Enable-TalkboxSSH.ps1
+```
+The script automatically:
+- Detects the Talkbox boot partition.
+- Generates or reuses a dedicated Ed25519 SSH key.
+- Backs up the original user-data.
+- Enables SSH with public-key authentication.
+- Verifies the updated configuration.
+- Keeps your private key on your Windows PC.
+Once finished, safely eject the drive, switch BOOT to OFF, connect Ethernet and power up.
+Connect over SSH
+```
+ssh -i "$HOME\.ssh\talkbox_cm4" reader@tts.local
+```
+Retrieve the setup code if the display doesn't work:
+```
+sudo cat /etc/lanreader/setup
+```
+
+
 ## Operations
 
 On the Pi over SSH:
@@ -252,5 +280,6 @@ The service has no reading history or disk audio cache. It does not log submitte
 ### Keeping credentials private
 
 Every installation generates its own random access key. The public image also generates a temporary code. Anyone who can read it before confirmation can obtain the device key. Protect the boot disk and use a trusted network during setup. Keep setup codes, keys, SSH files, client settings, personalised images and boot partitions outside Git. Do not paste key output or unredacted setup logs into issues. If an access key is exposed, run `sudo lanreaderctl rotate` and update every client. If a setup code was exposed, confirm pairing and rotate the device key or reflash. Distribute only the original release ZIP. A copy of a booted device will include its credentials.
+
 
 [HTTP API and verification](API.md) · [Software and voice credits](NOTICE.md)
