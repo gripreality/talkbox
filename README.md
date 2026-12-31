@@ -13,6 +13,8 @@ Both images include Raspberry Pi OS Lite 64-bit, Piper, the Cori English voice, 
 | [Standard](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-CM4-arm64.img.zip) · [SHA256SUMS](https://github.com/gripreality/talkbox/releases/download/v1.1.0/SHA256SUMS) | You have no SPI screen or are unsure which controller you have. SPI stays disabled. | HDMI login screen, optional SSH or `TALKBOX.TXT` on the boot partition after shutdown. |
 | [SPI35 **experimental**](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip) · [SHA-256](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip.sha256) | You have a 3.5-inch 480 × 320 LCD35A-style ILI9486 wired to SPI0 CE0 with GPIO 24 for D/C and GPIO 25 for reset. | The panel shows the LAN URL and code, then switches to status after pairing. Touch is disabled and the HDMI text console is suppressed. |
 
+**[Windows walkthrough for SPI35 on CM4 eMMC with SSH recovery](#flash-spi35-from-windows-and-enable-ssh)**
+
 **Check your panel before choosing SPI35.** XPT2046 identifies the touch controller only. A different LCD controller or pinout can leave the screen blank. Rendering passed ARM64 emulation tests. Physical compatibility is unverified. See the [SPI35 wiring and recovery guide](image/SPI35.md).
 
 ## 1. Identify the storage and flash the CM4
@@ -74,6 +76,95 @@ See [Raspberry Pi's official Windows instructions](https://www.raspberrypi.com/d
 Choose **Raspberry Pi OS Lite (64-bit), Debian 13 Trixie**, with Python 3.13, usually under **Raspberry Pi OS (other)**. Use the [official image archive](https://downloads.raspberrypi.com/raspios_lite_arm64/images/) if Imager changes its default. Set hostname `tts`, choose a login and enable SSH in Imager. The examples use `alex`. Use wired Ethernet if possible. Set the Wi-Fi country, SSID and password for a wireless connection. Continue with section 2 after flashing.
 
 Let Imager finish writing and verifying. Eject the drive, disconnect power and the USB programming cable, and return **BOOT to OFF** or remove J2 for normal operation. For Lite modules, insert the written card while powered down. Refit the cooling hardware, connect Ethernet and power on. Allow several minutes. If `tts.local` does not resolve, look up the IP address in your router's DHCP leases. The SPI display may remain blank until configured.
+
+### Flash SPI35 from Windows and enable SSH
+
+Follow this walkthrough **instead of the generic flashing steps** for a fresh CM4 with onboard eMMC. Enable SSH **before the first normal boot** so you can pair and diagnose a blank screen without reconnecting the eMMC. SPI35 suppresses the HDMI text console. Check the [LCD35A wiring](image/SPI35.md) first.
+
+#### 1. Download and verify the experimental image
+
+Save the [SPI35 image ZIP](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip) and [matching checksum](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip.sha256) in the same folder. Open PowerShell in that folder and run
+
+```powershell
+$image = 'Talkbox-v1.1.0-SPI35-CM4.img.zip'
+$expected = ((Get-Content -Raw "$image.sha256").Trim() -split '\s+')[0]
+if ((Get-FileHash $image -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch. Stop and download again.' }
+'Image verified'
+```
+
+Continue only if you see **Image verified**.
+
+#### 2. Prepare your Windows SSH key
+
+On Windows 10 or 11, run `Get-Command ssh, ssh-keygen`. If either is missing, install **OpenSSH Client** from Windows **Optional features** and reopen PowerShell. The following commands create a dedicated key and copy its public half to the clipboard. Choose a passphrase when prompted. If you already have this key pair, reuse it.
+
+```powershell
+$key = "$HOME\.ssh\talkbox_cm4"
+New-Item -ItemType Directory -Force "$HOME\.ssh" | Out-Null
+if (!(Test-Path $key)) { ssh-keygen -t ed25519 -f $key -C talkbox-windows }
+Get-Content "$key.pub" | Set-Clipboard
+```
+
+Keep `talkbox_cm4` private on your PC. Only the single line from **`talkbox_cm4.pub`** goes on the Pi. Anyone with the matching private key and passphrase can administer this box.
+
+#### 3. Write the eMMC and leave the board in programming mode
+
+1. Follow [Make eMMC appear in Raspberry Pi Imager on Windows](#make-emmc-appear-in-raspberry-pi-imager-on-windows) above. On the compact carrier, set **BOOT to ON** with power disconnected, connect the USB programming port and run **rpiboot - Mass Storage Gadget**.
+2. In Raspberry Pi Imager choose **Use custom** and select the verified SPI35 ZIP. If necessary, extract it and select the `.img`. Choose the eMMC disk you identified. **Writing erases that disk.** Skip OS customisation, write and let Imager verify.
+3. **Keep BOOT on.** If Imager ejected the drive, disconnect power and USB, reconnect in programming mode and run rpiboot again. Open the small **bootfs** partition in Explorer. Decline all Windows prompts to format or repair other partitions. If bootfs lacks a drive letter, use Disk Management to assign one to the existing FAT partition on the confirmed eMMC disk.
+
+#### 4. Enable SSH on bootfs before starting the Pi
+
+In Explorer enable **File name extensions**. Open the existing `user-data` file beside `config.txt` in Notepad. Replace its contents with the block below. Then replace the entire example line beginning with `ssh-ed25519` **inside the quotes** with your public key. If copying this block replaced your clipboard, run `Get-Content "$HOME\.ssh\talkbox_cm4.pub" | Set-Clipboard` again.
+
+```yaml
+#cloud-config
+hostname: tts
+manage_etc_hosts: true
+package_update: false
+package_upgrade: false
+ssh_pwauth: false
+user:
+  name: reader
+  shell: /bin/bash
+  lock_passwd: true
+  sudo: "ALL=(ALL) NOPASSWD:ALL"
+  ssh_authorized_keys:
+    - "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY"
+runcmd:
+  - [systemctl, enable, --now, ssh]
+```
+
+Keep `#cloud-config` on line one, use spaces for indentation and keep `runcmd:` flush left. Save as UTF-8 without BOM. Reopen **`user-data`** and check that the placeholder is gone, the public key occupies one line and Windows did not append `.txt`. Leave `TALKBOX-OFF.TXT` absent. This setup enables key-only SSH for the `reader` account with passwordless sudo.
+
+#### 5. Boot and test the fallback
+
+Safely eject the disk. Disconnect power and the programming cable, switch **BOOT to OFF** (or remove J2), attach the panel aligned with pin 1 and refit cooling. Connect Ethernet to your trusted LAN, apply power and allow several minutes for first boot. Test SSH even if the screen works.
+
+```powershell
+Test-NetConnection tts.local -Port 22
+ssh -i "$HOME\.ssh\talkbox_cm4" -o IdentitiesOnly=yes reader@tts.local
+```
+
+If `tts.local` fails, find `tts` in your router’s DHCP leases and substitute its IPv4 address in both commands. Confirm you are connecting to your CM4 before accepting the first host key. Enter your **local key passphrase** if prompted. There is no default Pi password.
+
+#### 6. Pair even if the panel stays blank
+
+At the Pi’s SSH prompt run
+
+```sh
+hostname -I
+lanreaderctl status
+sudo cat /etc/lanreader/setup
+```
+
+Open `http://<Pi-IPv4-address>:8000` in your Windows browser. Enter the full `pair-` code, save the permanent device key and click **I saved it · Connect**. The setup file becomes empty after confirmation. On an already paired box, `sudo lanreaderctl key` retrieves the device key. Keep both secrets out of screenshots, logs and support requests.
+
+- **SSH works but the panel is blank** — run `cat /proc/fb`, `sudo systemctl status talkbox-screen --no-pager` and `sudo journalctl -b -u talkbox-screen -n 40 --no-pager`. See [SPI35 troubleshooting](image/SPI35.md). You can use the web reader while investigating.
+- **Permission denied (publickey)** — check that you used `reader`, the correct private key and its matching public line in `user-data`.
+- **Port 22 stays closed** — check DHCP, Ethernet and power, then try the Pi’s address on port 8000. Cloud-init normally applies `user-data` only on first boot. If you missed that step and have no other administrator access, a fresh flash lets you repeat it. **Reflashing erases the installation and generates new credentials.**
+
+Once paired, skip the source installer and continue with [Listen](#3-listen).
 
 ## 2. Install from your PC (source installations only)
 
