@@ -2,9 +2,18 @@
 
 Talkbox runs the LanReader speech server on a Raspberry Pi. Select text on a computer, send it to your Raspberry Pi and hear the result **on that computer**. One resident Piper neural voice serves the LAN. The Pi needs no speakers, desktop, GPU accelerator or Docker.
 
-**[Download the ready-to-flash image and clients](https://github.com/gripreality/talkbox/releases/tag/v1.1.0)** · [Flashing and first connection](image/README.md) · [Build the image](image/BUILD.md)
+**[Download the ready-to-flash images and clients](https://github.com/gripreality/talkbox/releases/tag/v1.1.0)** · [Flashing and first connection](image/README.md) · [Build the image](image/BUILD.md)
 
-The public image includes Raspberry Pi OS Lite 64-bit, Piper, the Cori English voice, the web reader and the companion apps. Each new installation creates its own setup code and permanent device key on first boot. You can set it up offline with wired Ethernet, a DHCP router and a browser.
+Both images include Raspberry Pi OS Lite 64-bit, Piper, the Cori English voice, the web reader and the companion apps. Each new installation creates its own setup code and permanent device key on first boot. You can set it up offline with wired Ethernet, a DHCP router and a browser.
+
+## Which image should I flash?
+
+| Image | Choose it when | Where to find the setup code |
+| --- | --- | --- |
+| [Standard](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-CM4-arm64.img.zip) · [SHA256SUMS](https://github.com/gripreality/talkbox/releases/download/v1.1.0/SHA256SUMS) | You have no SPI screen or are unsure which controller you have. SPI stays disabled. | HDMI login screen, optional SSH or `TALKBOX.TXT` on the boot partition after shutdown. |
+| [SPI35 **experimental**](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip) · [SHA-256](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-SPI35-CM4.img.zip.sha256) | You have a 3.5-inch 480 × 320 LCD35A-style ILI9486 wired to SPI0 CE0 with GPIO 24 for D/C and GPIO 25 for reset. | The panel shows the LAN URL and code, then switches to status after pairing. Touch is disabled and the HDMI text console is suppressed. |
+
+**Check your panel before choosing SPI35.** XPT2046 identifies the touch controller only. A different LCD controller or pinout can leave the screen blank. Rendering passed ARM64 emulation tests. Physical compatibility is unverified. See the [SPI35 wiring and recovery guide](image/SPI35.md).
 
 ## 1. Identify the storage and flash the CM4
 
@@ -52,11 +61,13 @@ See [Raspberry Pi's official Windows instructions](https://www.raspberrypi.com/d
 
 #### Ready-to-flash image
 
-1. Download `Talkbox-v1.1.0-CM4-arm64.img.zip` and `SHA256SUMS` from [Releases](https://github.com/gripreality/talkbox/releases/tag/v1.1.0). Verify the ZIP as described in the [image guide](image/README.md).
+1. Download one image and its matching checksum from the table above. Compare the ZIP’s SHA-256 using `Get-FileHash` in PowerShell or `sha256sum` on Linux. SPI35 has its own `.sha256` file. The original `SHA256SUMS` covers the standard image and client bundle.
 2. In Imager choose **Use custom**, select the image ZIP or extract and select the `.img`, skip OS customisation and verify the write.
-3. **Before first boot**, connect an HDMI monitor to see your code. For a headless installation, put an empty `TALKBOX-OFF.TXT` on **bootfs** instead. The Pi will request a clean shutdown after setup so you can retrieve `TALKBOX.TXT` with rpiboot or a card reader. See the [headless and optional SSH instructions](image/README.md) before powering on. The SPI display may remain blank.
+3. **Before first boot** choose the instructions for your image.
+   - **SPI35 experimental** — attach the panel with power disconnected. Leave `TALKBOX-OFF.TXT` off the disk. Consider [enabling SSH with a public key](image/README.md) as a fallback if the display stays blank.
+   - **Standard** — connect an HDMI monitor to see your code. For a headless installation, put an empty `TALKBOX-OFF.TXT` on **bootfs** instead. The Pi will request a clean shutdown after setup so you can retrieve `TALKBOX.TXT` with rpiboot or a card reader. See the [headless and optional SSH instructions](image/README.md) before powering on. The SPI display may remain blank.
 4. Eject the disk, disconnect power and the programming cable and return **BOOT to OFF** or remove J2. Refit cooling, connect Ethernet and power up. Allow several minutes. If you used the headless method, retrieve the code after shutdown, then boot normally again.
-5. Visit [http://tts.local:8000](http://tts.local:8000) or use the Pi’s IPv4 address on port 8000. Enter the code beginning with `pair-`, save the device key somewhere private and choose **I saved it · Connect**. This retires the code and removes the setup instructions. Skip section 2.
+5. For SPI35, open the displayed URL and type both lines of the code as one string, preserving case and punctuation. For the standard image, visit [http://tts.local:8000](http://tts.local:8000) or use the Pi’s IPv4 address on port 8000. On either image, enter the code beginning with `pair-`, save the device key somewhere private and choose **I saved it · Connect**. This retires the code and removes the setup instructions. Skip section 2.
 
 #### Install from source
 
@@ -113,6 +124,8 @@ Start with [http://tts.local:8000](http://tts.local:8000). If needed use the IPv
 Choose whichever client you prefer. The native apps and the extension work independently. Text is sent on request in short parts. Each part returns a complete WAV. Stopping playback cancels further reading, but a request already on the Pi can finish.
 
 ## 4. Optional SPI touchscreen
+
+**SPI35 users** already have a display service. Do not enable the separate dashboard on the same screen. Use the [SPI35 guide](image/SPI35.md) for troubleshooting. The following instructions cover the standard image and source installation.
 
 Run `lanreaderctl probe` over SSH. Look for **installed 2048** for a 2 GiB module. The Linux total is normally smaller. The report includes storage, SPI devices, DRM outputs, framebuffers and touch candidates. It cannot identify every unconfigured SPI device.
 

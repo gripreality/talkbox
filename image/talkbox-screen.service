@@ -1,0 +1,26 @@
+[Unit]
+Description=Talkbox first connection and speech status on SPI0 CE0
+After=lanreader-init.service lanreader.service
+
+[Service]
+DynamicUser=yes
+SupplementaryGroups=video
+ExecStart=/usr/bin/python3 -B /opt/lanreader/panel/first_screen.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/etc/lanreader -/boot -/var/lib/private
+DevicePolicy=closed
+DeviceAllow=/dev/char/29:0 rw
+DeviceAllow=/dev/char/29:1 rw
+DeviceAllow=/dev/char/29:2 rw
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=127.0.0.0/8
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

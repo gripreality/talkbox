@@ -1,5 +1,7 @@
 # Talkbox v1.1.0 • offline image for Raspberry Pi 4 and CM4
 
+This guide covers the **standard image**. For the experimental 3.5-inch GPIO display image, use the [SPI35 instructions](https://github.com/gripreality/talkbox/blob/main/image/SPI35.md).
+
 Download **Talkbox-v1.1.0-CM4-arm64.img.zip** and **SHA256SUMS** from the [release](https://github.com/gripreality/talkbox/releases/tag/v1.1.0). GitHub’s automatically generated source archives and the client ZIP are not boot images. The device generates its own setup code and access key on first boot. No code file is distributed.
 
 ## Flash
