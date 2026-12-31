@@ -1,0 +1,15 @@
+[Unit]
+Description=Retire TalkBox pairing code and first connection instructions
+RequiresMountsFor=/boot/firmware
+AssertPathIsMountPoint=/boot/firmware
+After=lanreader-init.service
+
+[Service]
+Type=oneshot
+# Keep the path trigger satisfied as long as the persistent marker exists.
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I -B /opt/lanreader/image/provision.py cleanup
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+LimitCORE=0

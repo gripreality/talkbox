@@ -21,16 +21,41 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
 
 
 class Application:
-    def __init__(self, engine, key):
+    def __init__(self, engine, key, setup="", state=None):
         if len(key) < 24 or not key.isascii():
             raise RuntimeError("Missing or invalid key")
         self.auth = ("Bearer " + key).encode("ascii")
+        self.pair_lock = threading.Lock()
+        self.paired = Path(state) / "paired" if state else None
+        self.setup_auth = None
+        if setup and self.paired and not self.paired.exists():
+            if not setup.startswith("pair-") or len(setup) < 26 or not setup.isascii():
+                raise RuntimeError("Invalid setup credential")
+            self.setup_auth = ("Bearer " + setup).encode("ascii")
         self.engine = engine
         self.requests = 0
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(3)
         self.web = {path: ((ROOT / "web" / name).read_bytes(), mime)
                     for path, (name, mime) in ASSETS.items()}
+
+        clients = ROOT.parent / "Clients.zip"
+        if clients.is_file():
+            self.web["/Clients.zip"] = (clients.read_bytes(), "application/zip")
+
+    def confirm(self):
+        # Only a client that retained the device key can finish pairing.
+        # The path unit removes the temporary credentials on disk.
+        with self.pair_lock:
+            if not self.setup_auth:
+                return
+            self.paired.touch(mode=0o600, exist_ok=True)
+            self.setup_auth = None
+            fd = os.open(self.paired.parent, os.O_DIRECTORY | os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
 
     def __call__(self, env, start):
         def reply(code, data, mime="application/json"):
@@ -50,16 +75,24 @@ class Application:
         if not any(ipaddress.ip_address(env["REMOTE_ADDR"]) in n for n in NETWORKS):
             return error(403, "Private IPv4 clients only")
         path = env["PATH_INFO"]
+        if path == "/pair" and env["REQUEST_METHOD"] == "POST":
+            header = env.get("HTTP_AUTHORIZATION", "").encode()
+            with self.pair_lock:
+                if self.setup_auth and hmac.compare_digest(header, self.setup_auth):
+                    return reply(200, {"setup_key": self.auth[7:].decode("ascii")})
+            return error(401, "Invalid or already used setup code")
         if env["REQUEST_METHOD"] == "GET":
             if path in self.web:
                 return reply(200, *self.web[path])
             if path == "/health":
                 return reply(200, dict(status="ok", voice=NAME, requests=self.requests,
-                                        busy=self.lock.locked()))
+                                        busy=self.lock.locked(), pairing=bool(self.setup_auth),
+                                        clients="/Clients.zip" in self.web))
             if path == "/voices":
                 return reply(200, {"voices": [NAME]})
             if path == "/session":
                 if hmac.compare_digest(env.get("HTTP_AUTHORIZATION", "").encode(), self.auth):
+                    self.confirm()
                     return reply(200, {"voice": NAME})
                 return error(401, "Check the access key")
         if path != "/v1/audio/speech":
@@ -115,7 +148,10 @@ if __name__ == "__main__":
     keyfile = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "key"
     voice = Engine()
     voice.render("Ready.", 1)
-    app = Application(voice, keyfile.read_text().strip())
+    setup = keyfile.with_name("setup")
+    app = Application(voice, keyfile.read_text().strip(),
+                      setup.read_text().strip() if setup.is_file() else "",
+                      os.getenv("STATE_DIRECTORY"))
     serve(app, host=os.getenv("BIND", "0.0.0.0"), port=8000,
           threads=6, connection_limit=32, channel_timeout=240,
           max_request_header_size=8192, max_request_body_size=16385,

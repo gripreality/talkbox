@@ -1,0 +1,19 @@
+[Unit]
+Description=Create per-device TalkBox credentials and first connection instructions
+RequiresMountsFor=/boot/firmware
+AssertPathIsMountPoint=/boot/firmware
+After=local-fs.target
+Before=lanreader.service getty@tty1.service lanreader-cleanup.path
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I -B /opt/lanreader/image/provision.py init
+ExecStart=/usr/bin/python3 -I -B /opt/lanreader/panel/probe.py
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -17,10 +17,16 @@
 </header>
 <form id="settings">
 <label hidden id="hostLabel">Server address<input id="host" value="http://tts.local:8000" type="url" spellcheck="false" autocomplete="off"></label>
-<label>Access key<input type="password" autocomplete="off" id="key" placeholder="Paste the key from your Pi" required></label>
+<label><span id="keyTitle">Access key</span><input type="password" autocomplete="off" id="key" placeholder="Paste the code or key from your Pi" required></label>
 <div class="row"><label class="check"><input type="checkbox" id="remember">Remember on this device</label>
 <button type="submit" class="solid">Connect</button></div>
-<small>Find your key with <code>sudo lanreaderctl key</code> on the Pi.</small>
+<small id="keyHint">Find your key with <code>sudo lanreaderctl key</code> on the Pi.</small>
+<div id="claim" hidden>
+<strong>Save your device key</strong>
+<p>Use this key for every client. Save it before confirming. The setup code will then expire.</p>
+<input aria-label="Device key" id="generated" readonly spellcheck="false" autocomplete="off">
+<button class="solid" type="button" id="confirm">I saved it · Connect</button>
+</div>
 <div role="alert" id="problem"></div></form>
 <section>
 <div class="eyebrow"><span class="bullet"></span> Cori &nbsp; / &nbsp; English (UK)</div>
@@ -40,7 +46,7 @@
 <progress id="progress" max="1" value="0" aria-label="Reading progress"></progress>
 <div id="message" role="status" aria-live="polite">Ready for text</div>
 </section>
-<footer>Audio plays on this device. Use a trusted network for unencrypted HTTP.</footer>
+<footer><a id="clients" href="/Clients.zip" download hidden>Download Windows, Linux and browser clients</a>Audio plays on this device. Use a trusted network for unencrypted HTTP.</footer>
 </main>
 </body>
 </html>

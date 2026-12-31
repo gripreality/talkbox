@@ -143,8 +143,23 @@ async function connect(manual) {
       throw new Error('Use a server address without a path or sign-in.');
     if (ext && manual && !await chrome.permissions.request({origins:[url.protocol+'//'+url.hostname+'/*']}))
       throw new Error('Allow access to your Pi to connect.');
+    if (!ext && manual && key.startsWith('pair-')) {
+      token = ''; connected(false);
+      const response = await request('/pair',key,url.origin,{method:'POST',signal:AbortSignal.timeout(10000)});
+      const deviceKey = (await response.json()).setup_key;
+      if (!deviceKey) throw new Error('Unexpected setup response.');
+      $('claim').hidden = false;
+      $('generated').value = deviceKey;
+      $('generated').select();
+      $('claim').scrollIntoView({block:'center'});
+      notice('Save the key before connecting.');
+      return;
+    }
     const r = await request('/session',key,url.origin,{signal:AbortSignal.timeout(8000)});
     if (!(await r.json()).voice) throw new Error('Unexpected response.');
+    $('claim').hidden = true; $('generated').value = '';
+    $('keyTitle').textContent = 'Access key';
+    $('keyHint').textContent = 'Use the saved device key on additional computers.';
     token = key; base = url.origin;
     if (ext) localStorage.host = base;
     localStorage.removeItem('key'); sessionStorage.removeItem('key');
@@ -157,6 +172,19 @@ async function connect(manual) {
     token = ''; connected(false); expand(true); $('problem').textContent = e.message;
     notice('Check your connection settings.',true);
   }
+}
+$('confirm').onclick = () => {
+  $('key').value = $('generated').value;
+  connect(true);
+};
+if (!ext) {
+  fetch('/health',{cache:'no-store'}).then(r => r.json()).then(info => {
+    $('clients').hidden = !info.clients;
+    if (info.pairing && !token) {
+      $('keyTitle').textContent = 'Setup code or device key';
+      $('keyHint').textContent = 'Get the setup code from the HDMI login screen or TALKBOX.TXT on the boot partition. Only use a trusted LAN.';
+    }
+  }).catch(() => {});
 }
 $('setup').onclick = () => expand($('settings').hidden);
 $('settings').onsubmit = e => { e.preventDefault(); connect(true); };

@@ -46,3 +46,4 @@ textarea{padding:14px;font-size:17px;height:25vh}.foot{margin:0 14px}.controls{m
 .buttons{gap:6px}#play{min-width:100px}.speed{padding:0 5px}#stop{padding:0 10px}footer{margin-top:15px}
 }
 #problem:not(:empty){color:#a43714;margin-top:8px}
+#claim{padding:16px;background:white;border:1px solid var(--green);border-radius:12px;margin-top:14px}#generated{font:16px monospace}#clients:not([hidden]){display:block;color:var(--green);margin-bottom:12px}

@@ -3,6 +3,7 @@ import io
 import secrets
 import json
 import sys
+import tempfile
 from pathlib import Path
 import unittest
 import wave
@@ -14,11 +15,7 @@ from app import Application, Engine
 KEY = secrets.token_urlsafe(24)
 
 
-class TestService(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.app = Application(Engine(), KEY)
-
+class WsgiTest(unittest.TestCase):
     def send(self, value=None, key=KEY, path='/v1/audio/speech', address='192.168.1.5'):
         body = json.dumps(value).encode()
         env = {'REQUEST_METHOD':'GET' if value is None else 'POST','PATH_INFO':path,
@@ -28,6 +25,80 @@ class TestService(unittest.TestCase):
         result = []
         response = self.app(env,lambda status,headers: result.append(int(status.split()[0])))
         return result[0], b''.join(response)
+
+
+class TestPairing(WsgiTest):
+    def setUp(self):
+        state = tempfile.TemporaryDirectory()
+        self.addCleanup(state.cleanup)
+        self.state = Path(state.name)
+        self.marker = self.state / 'paired'
+        self.code = 'pair-' + secrets.token_urlsafe(18)
+        self.restart()
+
+    def restart(self):
+        # Simulate a service restart before disk cleanup, with a stale setup file.
+        self.app = Application(None, KEY, self.code, self.state)
+
+    def assert_pairing(self, expected):
+        status, body = self.send(path='/health', key='')
+        self.assertEqual(status, 200)
+        self.assertIs(json.loads(body)['pairing'], expected)
+        self.assertNotIn(KEY.encode(), body)
+        self.assertNotIn(self.code.encode(), body)
+
+    def test_invalid_credentials_and_routes(self):
+        for key in ('', 'pair-' + secrets.token_urlsafe(18), KEY):
+            status, body = self.send({}, key=key, path='/pair')
+            self.assertEqual(status, 401)
+            self.assertNotIn(KEY.encode(), body)
+            self.assertNotIn(self.code.encode(), body)
+        self.assertEqual(self.send(key=self.code, path='/pair')[0], 404)
+        self.assertEqual(self.send({}, key=self.code, path='/pair', address='203.0.113.12')[0], 403)
+        self.assertEqual(self.send(key=self.code, path='/session')[0], 401)
+        self.assertEqual(self.send({'input': 'Hello'}, key=self.code)[0], 401)
+        self.assertFalse(self.marker.exists())
+        self.assert_pairing(True)
+
+    def test_retry_until_permanent_key_confirmation(self):
+        for attempt in range(3):
+            if attempt == 2:
+                self.restart()
+            status, body = self.send({}, key=self.code, path='/pair')
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body), {'setup_key': KEY})
+            self.assertEqual(self.send(key='', path='/session')[0], 401)
+            self.assertFalse(self.marker.exists())
+            self.assert_pairing(True)
+
+        status, response = self.send(key=json.loads(body)['setup_key'], path='/session')
+        self.assertEqual(status, 200)
+        self.assertNotIn(KEY.encode(), response)
+        self.assertTrue(self.marker.is_file())
+        self.assertEqual(self.marker.read_bytes(), b'')
+        self.assertEqual(self.marker.stat().st_mode & 0o077, 0)
+        for _ in range(2):
+            self.assert_pairing(False)
+            self.assertEqual(self.send({}, key=self.code, path='/pair')[0], 401)
+            self.assertEqual(self.send(key=KEY, path='/session')[0], 200)
+            self.restart()
+
+    def test_missing_or_invalid_setup(self):
+        for setup, state in [('', self.state), (self.code, None)]:
+            self.app = Application(None, KEY, setup, state)
+            self.assert_pairing(False)
+            self.assertEqual(self.send({}, key=self.code, path='/pair')[0], 401)
+            self.assertEqual(self.send(key=KEY, path='/session')[0], 200)
+            self.assertFalse(self.marker.exists())
+        for invalid in ('pair-short', 'wrong-' + KEY, self.code + 'é'):
+            with self.assertRaises(RuntimeError):
+                Application(None, KEY, invalid, self.state)
+
+
+class TestService(WsgiTest):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = Application(Engine(), KEY)
 
     def test_audio(self):
         for rate in [0.75, 1.5]:

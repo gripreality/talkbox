@@ -1,0 +1,16 @@
+[Unit]
+Description=Wait for the TalkBox pairing marker
+# A normal path unit must precede paths.target, which precedes the init service.
+DefaultDependencies=no
+Requires=lanreader-init.service
+After=lanreader-init.service
+Before=lanreader.service shutdown.target
+Conflicts=shutdown.target
+
+[Path]
+# Watch missing ancestors too. Only the API's StateDirectory creates these.
+PathExists=/var/lib/private/lanreader/paired
+MakeDirectory=no
+
+[Install]
+WantedBy=multi-user.target

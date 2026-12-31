@@ -1,0 +1,17 @@
+#cloud-config
+hostname: tts
+manage_etc_hosts: true
+package_update: false
+package_upgrade: false
+ssh_pwauth: false
+user:
+  name: reader
+  shell: /bin/bash
+  lock_passwd: true
+  sudo: "ALL=(ALL) NOPASSWD:ALL"
+  # Optional SSH access. Before first boot, replace the full placeholder
+  # with your own PUBLIC key and uncomment the following four lines.
+  # ssh_authorized_keys:
+  #   - "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY"
+# runcmd:
+#   - [systemctl, enable, --now, ssh]

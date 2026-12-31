@@ -5,14 +5,20 @@ Default base URL `http://tts.local:8000`. The service accepts loopback, private 
 | Method and path | Authentication | Response |
 | --- | --- | --- |
 | GET / | None | Browser player |
-| GET /health | None | JSON with status, voice, busy flag and successful speech request count since startup |
+| GET /health | None | JSON with status, voice, busy flag and successful speech request count since startup, plus `pairing` and `clients` availability flags |
 | GET /voices | None | JSON with the voices array |
-| GET /session | Bearer | JSON with the current voice, useful for testing credentials |
+| GET /Clients.zip | None | Companion apps on the ready-to-flash image |
+| POST /pair | Bearer setup code | JSON with the permanent device key in `setup_key` while pairing is open |
+| GET /session | Bearer device key | JSON with the current voice. Also finishes any pending pairing |
 | POST /v1/audio/speech | Bearer | PCM WAV, 22,050 Hz, 16-bit mono |
+
+## First connection on the public image
+
+Use the [browser instructions](image/README.md) for normal setup. For an API client, send an empty POST to `/pair` with the entire code including `pair-` as the bearer token. Save the returned device key privately, then send GET `/session` with that key. Until this confirmation you can retry the exchange, including after a reboot. Confirmation permanently disables the code and triggers cleanup. A setup code never authorises speech. Source installations have no setup code.
 
 ## Example from Bash
 
-Run on a client in a directory where you can write a new file called `sample.wav`. Copy the key from the installer or `sudo lanreaderctl key` on the Pi.
+Run on a client in a directory where you can write a new file called `sample.wav`. Use your saved device key, the key from the source installer or `sudo lanreaderctl key` on the Pi.
 
 ```bash
 read -rsp "LanReader key: " LANREADER_KEY
@@ -47,10 +53,11 @@ The engine is single-user at a time, with at most two additional requests waitin
 
 On the installed Pi run `sudo lanreaderctl test` to check the **running** service. Inspect `systemctl status lanreader` after a reboot to confirm startup. Open the player on another device, submit two sentences and verify playback and stop on that device.
 
-For local code tests, run these from the extracted package directory on the Pi. Stop the production service first on low-memory systems to avoid loading a second model. The panel test uses Pillow and DejaVu fonts.
+For local code tests, run these from the extracted package directory on the Pi. Stop the production service first on low-memory systems to avoid loading a second model. The panel test uses Pillow and DejaVu fonts. These commands use the source installer’s virtual environment. On the image use `PYTHONPATH=/opt/lanreader/lib python3 -B tests/test_api.py` for API tests.
 
 ```bash
 /opt/lanreader/venv/bin/python -B tests/test_api.py
+python3 -B image/test_provision.py
 python3 -B panel/test_panel.py
 ```
 

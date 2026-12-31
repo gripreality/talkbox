@@ -6,6 +6,7 @@ from functools import lru_cache
 import fcntl
 import json
 import os
+from pathlib import Path
 import select
 import socket
 import struct
@@ -16,6 +17,10 @@ import urllib.request
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from probe import board_mib, revision, touch_candidates
+
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
+if not FONT_DIR.is_dir():
+    FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
 
 HEALTH = "http://127.0.0.1:8000/health"
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -105,7 +110,7 @@ def write_frame(fd, frame, geometry):
 @lru_cache(maxsize=32)
 def font(size, bold):
     suffix = "-Bold" if bold else ""
-    return ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/DejaVuSans{suffix}.ttf", size)
+    return ImageFont.truetype(str(FONT_DIR / f"DejaVuSans{suffix}.ttf"), size)
 
 
 def draw_frame(size, status, address, details, interactive, ram):

@@ -1,0 +1,16 @@
+[Unit]
+Description=Safely stop TalkBox for first-boot code retrieval
+# The multi-user target must not wait for us. Cloud-init may itself follow it.
+DefaultDependencies=no
+Requires=lanreader-init.service
+After=lanreader-init.service cloud-final.service multi-user.target
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/run/lanreader-poweroff
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block poweroff
+
+[Install]
+WantedBy=multi-user.target

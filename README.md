@@ -2,6 +2,10 @@
 
 Talkbox runs the LanReader speech server on a Raspberry Pi. Select text on a computer, send it to your Raspberry Pi and hear the result **on that computer**. One resident Piper neural voice serves the LAN. The Pi needs no speakers, desktop, GPU accelerator or Docker.
 
+**[Download the ready-to-flash image and clients](https://github.com/gripreality/talkbox/releases/tag/v1.1.0)** · [Flashing and first connection](image/README.md) · [Build the image](image/BUILD.md)
+
+The public image includes Raspberry Pi OS Lite 64-bit, Piper, the Cori English voice, the web reader and the companion apps. Each new installation creates its own setup code and permanent device key on first boot. You can set it up offline with wired Ethernet, a DHCP router and a browser.
+
 ## 1. Identify the storage and flash the CM4
 
 **CM4 Lite** boots from the carrier's microSD slot. **CM4 with eMMC** has storage soldered to the green module. A microSD socket on the carrier is common to both configurations. The socket alone tells you nothing about the installed module.
@@ -46,12 +50,21 @@ See [Raspberry Pi's official Windows instructions](https://www.raspberrypi.com/d
 
 **Writing will erase the selected disk.** Confirm the target and back up any data first.
 
-- **Installing from this repository** — choose **Raspberry Pi OS Lite (64-bit), Debian 13 Trixie**, with Python 3.13, usually under **Raspberry Pi OS (other)**. Use the [official image archive](https://downloads.raspberrypi.com/raspios_lite_arm64/images/) if Imager changes its default. Set hostname `tts`, choose a login and enable SSH in Imager. The examples use `alex`. Use wired Ethernet if possible. Set the Wi-Fi country, SSID and password for a wireless connection. Continue with section 2 after flashing.
-- **Already have a personalised LanReader image?** Select **Use custom** and open the supplied `.img.xz` directly. Skip OS customisation and section 2. This image already contains the server. For the Ethernet appliance, open [http://tts.local:8000](http://tts.local:8000) after boot, enter its separately supplied setup code and save the device key before confirming. Keep the code and image private. Follow the image's own instructions if you need SSH access. This repository contains source code and no pairing credentials.
+#### Ready-to-flash image
+
+1. Download `Talkbox-v1.1.0-CM4-arm64.img.zip` and `SHA256SUMS` from [Releases](https://github.com/gripreality/talkbox/releases/tag/v1.1.0). Verify the ZIP as described in the [image guide](image/README.md).
+2. In Imager choose **Use custom**, select the image ZIP or extract and select the `.img`, skip OS customisation and verify the write.
+3. **Before first boot**, connect an HDMI monitor to see your code. For a headless installation, put an empty `TALKBOX-OFF.TXT` on **bootfs** instead. The Pi will request a clean shutdown after setup so you can retrieve `TALKBOX.TXT` with rpiboot or a card reader. See the [headless and optional SSH instructions](image/README.md) before powering on. The SPI display may remain blank.
+4. Eject the disk, disconnect power and the programming cable and return **BOOT to OFF** or remove J2. Refit cooling, connect Ethernet and power up. Allow several minutes. If you used the headless method, retrieve the code after shutdown, then boot normally again.
+5. Visit [http://tts.local:8000](http://tts.local:8000) or use the Pi’s IPv4 address on port 8000. Enter the code beginning with `pair-`, save the device key somewhere private and choose **I saved it · Connect**. This retires the code and removes the setup instructions. Skip section 2.
+
+#### Install from source
+
+Choose **Raspberry Pi OS Lite (64-bit), Debian 13 Trixie**, with Python 3.13, usually under **Raspberry Pi OS (other)**. Use the [official image archive](https://downloads.raspberrypi.com/raspios_lite_arm64/images/) if Imager changes its default. Set hostname `tts`, choose a login and enable SSH in Imager. The examples use `alex`. Use wired Ethernet if possible. Set the Wi-Fi country, SSID and password for a wireless connection. Continue with section 2 after flashing.
 
 Let Imager finish writing and verifying. Eject the drive, disconnect power and the USB programming cable, and return **BOOT to OFF** or remove J2 for normal operation. For Lite modules, insert the written card while powered down. Refit the cooling hardware, connect Ethernet and power on. Allow several minutes. If `tts.local` does not resolve, look up the IP address in your router's DHCP leases. The SPI display may remain blank until configured.
 
-## 2. Install from your PC
+## 2. Install from your PC (source installations only)
 
 Clone this repository or use **Code → Download ZIP** and extract it. Open the folder containing `install.sh`. Use **one** of the following options. The computer needs OpenSSH and tar. The Pi needs internet access during installation, a correct clock, sudo and at least 1 GiB free. The scripts transfer the server, panel and maintenance files. They do not flash storage or change boot settings.
 
@@ -87,12 +100,14 @@ The installer runs the probe automatically, verifies the OS, checks free space a
 
 ## 3. Listen
 
+Use the browser player directly or get the [client ZIP](https://github.com/gripreality/talkbox/releases/download/v1.1.0/Talkbox-v1.1.0-Clients.zip) from the release. The public image also serves [the same ZIP](http://tts.local:8000/Clients.zip) on your LAN. Extract it and open the Talkbox folder.
+
 Start with [http://tts.local:8000](http://tts.local:8000). If needed use the IPv4 URL printed at setup. Paste the key, choose **Connect**, enter a sentence and press **Read**. The browser or computer plays audio through its default sound device.
 
 | Client | Quick setup |
 | --- | --- |
 | [Browser](clients/browser/README.md) | Any current browser can use the Pi’s page. For right-click selection in Chrome or Edge, use **Load unpacked** on the extracted `clients/browser` directory. Click the extension, enter the address and key, and allow that host. Select text and choose **Read with LanReader**. |
-| [Windows](clients/windows/README.md) | On Windows 10/11 with .NET Framework 4.8, run `clients/windows/build.cmd` and open the resulting `LanReader.exe`. Paste the key and save. Close to the tray. **Ctrl+Alt+R** reads selected text, **Ctrl+Alt+C** reads the clipboard, **Ctrl+Alt+Space** pauses or resumes and **Ctrl+Alt+S** stops. Browser selection fallback may replace your clipboard. Local builds are unsigned. |
+| [Windows](clients/windows/README.md) | On Windows 10/11 with .NET Framework 4.8, open `clients/windows/LanReader.exe` from the ZIP or build it from source with `clients/windows/build.cmd`. Paste the key and save. Close to the tray. **Ctrl+Alt+R** reads selected text, **Ctrl+Alt+C** reads the clipboard, **Ctrl+Alt+Space** pauses or resumes and **Ctrl+Alt+S** stops. Browser selection fallback may replace your clipboard. Local builds are unsigned. |
 | [Linux](clients/linux/README.md) | On Debian or Ubuntu run `bash clients/linux/install.sh --with-deps` as your desktop user. Open **LanReader** and save the URL and key. Assign desktop shortcuts for `~/.local/bin/lanreader --selection`, `--clipboard` or `--stop`. Wayland selection varies by compositor. Copy first if needed. Other distributions are covered in the client guide. |
 
 Choose whichever client you prefer. The native apps and the extension work independently. Text is sent on request in short parts. Each part returns a complete WAV. Stopping playback cancels further reading, but a request already on the Pi can finish.
@@ -122,7 +137,7 @@ The separate command `sudo lanreaderctl rotate` replaces the key, restarts the s
 - **Setup failed** — check `df -h /opt`, `timedatectl`, DNS, apt, PyPI and Hugging Face connectivity. If verification fails, keep checksum checks enabled. Confirm you have Trixie arm64 and Python 3.13. Re-run the installer after correcting the failure.
 - **Service failed** — use `sudo systemctl status lanreader`, `sudo journalctl -u lanreader -n 50 --no-pager` and `sudo systemctl restart lanreader`. A CM4 under sustained load needs cooling and adequate power. Use `vcgencmd get_throttled` if available.
 - **Slow first playback** — run `sudo lanreaderctl test` while idle. Use one active reader at a time and try shorter selections. The engine serializes synthesis to limit memory use. Two more requests can wait. Clients can briefly compete while prefetching.
-- **Remove** — from the setup directory on the Pi run `sudo bash uninstall.sh`. It removes both services and the managed `/opt/lanreader` tree. It retains `/etc/lanreader`, downloaded setup materials, system packages and Avahi. Client removal is described in each client guide.
+- **Remove a source installation** — from the setup directory on the Pi run `sudo bash uninstall.sh`. It removes both services and the managed `/opt/lanreader` tree. It retains `/etc/lanreader`, downloaded setup materials, system packages and Avahi. Client removal is described in each client guide.
 
 ## Trust boundary
 
@@ -132,6 +147,6 @@ The service has no reading history or disk audio cache. It does not log submitte
 
 ### Keeping credentials private
 
-The source installer creates its own random access key on each Pi. Keep setup codes, keys, SSH files, client settings, personalised images and boot partitions outside Git. Do not paste key output or unredacted setup logs into issues. If an access key is exposed, run `sudo lanreaderctl rotate` and update every client. A leaked image pairing code also affects fresh installations of that image. Replace the compromised image before reusing it.
+Every installation generates its own random access key. The public image also generates a temporary code. Anyone who can read it before confirmation can obtain the device key. Protect the boot disk and use a trusted network during setup. Keep setup codes, keys, SSH files, client settings, personalised images and boot partitions outside Git. Do not paste key output or unredacted setup logs into issues. If an access key is exposed, run `sudo lanreaderctl rotate` and update every client. If a setup code was exposed, confirm pairing and rotate the device key or reflash. Distribute only the original release ZIP. A copy of a booted device will include its credentials.
 
 [HTTP API and verification](API.md) · [Software and voice credits](NOTICE.md)

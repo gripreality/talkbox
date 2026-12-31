@@ -29,8 +29,12 @@ if [[ -n $touch ]]; then
     allow_touch="DeviceAllow=$touch r"
 fi
 
-apt-get update
-apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+if [[ -d $base/PIL && -f $base/fonts/DejaVuSans.ttf && -f $base/fonts/DejaVuSans-Bold.ttf ]]; then
+    echo "Checking bundled offline dashboard runtime ..."
+else
+    apt-get update
+    apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+fi
 /usr/bin/python3 -B "$base/dashboard.py" --check --rotate "$rotation" "$screen" ${touch:+"$touch"}
 
 cat > "$unit" <<EOF
