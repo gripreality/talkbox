@@ -1,0 +1,33 @@
+[Unit]
+Description=LanReader offline speech API
+After=network.target
+StartLimitIntervalSec=180
+StartLimitBurst=4
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/lanreader
+DynamicUser=yes
+LoadCredential=key:/etc/lanreader/key
+Environment=MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+EnvironmentFile=-/etc/lanreader/environment
+ExecStart=/opt/lanreader/venv/bin/python /opt/lanreader/server/app.py
+Restart=on-failure
+RestartSec=4
+MemoryMax=700M
+LimitCORE=0
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=127.0.0.0/8 10.0.0.0/8 192.168.0.0/16 172.16.0.0/12 169.254.0.0/16
+
+[Install]
+WantedBy=multi-user.target

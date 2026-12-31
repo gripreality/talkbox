@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "LanReader",
+  "version": "1.0.0",
+  "description": "Read selected text through your own LanReader speech server.",
+  "permissions": ["contextMenus", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Open LanReader"}
+}

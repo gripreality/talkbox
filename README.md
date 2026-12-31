@@ -1,2 +1,137 @@
-# talkbox
-simple rpi4 tts unit for local screen reading on a LAN
+# Talkbox · Local text-to-speech for Raspberry Pi 4 and CM4
+
+Talkbox runs the LanReader speech server on a Raspberry Pi. Select text on a computer, send it to your Raspberry Pi and hear the result **on that computer**. One resident Piper neural voice serves the LAN. The Pi needs no speakers, desktop, GPU accelerator or Docker.
+
+## 1. Identify the storage and flash the CM4
+
+**CM4 Lite** boots from the carrier's microSD slot. **CM4 with eMMC** has storage soldered to the green module. A microSD socket on the carrier is common to both configurations. The socket alone tells you nothing about the installed module.
+
+### How to tell which module you have
+
+- **Part number** — check the box, order line or module label. For standard CM4 part numbers, the last three digits specify eMMC capacity. `000` means Lite, `008` means 8 GB, `016` means 16 GB and `032` means 32 GB. For example, `CM4102000` and `CM4102016` both have 2 GB of RAM. Only the latter has 16 GB of eMMC.
+- **Visual check** — with power disconnected, orient the green module with the Raspberry Pi logo below the metal processor. Compare it to [Raspberry Pi's CM4 photograph](https://www.raspberrypi.com/documentation/computers/images/cm4.jpg). The large black chip immediately **left of the processor**, between the small Ethernet controller and the metal radio shield on wireless models, is eMMC. A Lite module leaves that footprint empty. The chip above the processor is RAM. Read the SKU or confirm in software for capacity.
+- **If Linux is already running** — use the read-only commands below. For the onboard MMC interface, `MMC` indicates eMMC and `SD` indicates a removable card. The small `mmcblkNboot0` and `mmcblkNboot1` partitions are another sign of eMMC. Device numbers alone are unreliable.
+
+```sh
+lsblk -o NAME,SIZE,TYPE,MODEL,MOUNTPOINTS
+for disk in /sys/block/mmcblk[0-9]*; do
+  if [ -r "$disk/device/type" ]; then
+    printf '%s  ' "${disk##*/}"
+    cat "$disk/device/type"
+  fi
+done
+```
+
+If you have a **Lite** module, use a microSD reader on the PC and skip to **Choose the image**. A 16 GB or larger card is a good starting point.
+
+### Make eMMC appear in Raspberry Pi Imager on Windows
+
+You can confirm the drive and capacity **without writing anything**. A blank eMMC does not have to appear in File Explorer.
+
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and the official [Raspberry Pi Windows USB boot installer](https://github.com/raspberrypi/usbboot/releases/latest) (`rpiboot_setup.exe`). Install the included drivers and restart Windows.
+2. Power off and unplug the carrier. Disconnect the display and unnecessary USB peripherals for this first test. On a compact carrier with **BOOT** beside the camera ribbon socket, set the switch to **ON** for USB programming. Follow the printed ON/OFF markings. The official CM4 IO Board instead uses a jumper across **J2 / nRPI_BOOT**.
+3. Connect the carrier's **USB device / programming** port directly to the PC with a known data cable. Some carriers share this function with the USB-C **PWR** port. Confirm the port and power arrangement in the carrier manual. The official CM4 IO Board uses micro-USB **J11**. Never use the rectangular USB-A host ports or a USB-A to USB-A cable. Power the board as its manufacturer specifies.
+4. From the Windows Start menu run **Raspberry Pi → rpiboot - Mass Storage Gadget**. Wait for the USB boot transfer to finish and Windows to detect a new disk. Decline prompts to initialise, format or repair any partition.
+5. Open or reopen Imager. Under **Storage**, select the newly attached USB disk. To identify it, compare the results of this read-only PowerShell command before and after connecting the board. If other drives are present, disconnect them first where practical.
+
+```powershell
+Get-Disk | Select-Object Number,FriendlyName,BusType,Size,PartitionStyle
+```
+
+**If it does not appear**, disconnect power before changing the switch. If rpiboot stays at “Waiting for BCM…”, check BOOT, the data cable, programming port, power and Windows USB drivers. Try a direct PC USB port. If the transfer finishes but Windows shows no storage, check Disk Management and confirm the CM4 SKU. A Lite module has no onboard disk to export. Never initialise an unknown disk to make it visible.
+
+See [Raspberry Pi's official Windows instructions](https://www.raspberrypi.com/documentation/computers/compute-module.html#install-rpiboot-host). Current Imager versions also offer [integrated USB boot](https://www.raspberrypi.com/documentation/computers/compute-module.html#set-rpiboot-imager) as an alternative to the standalone utility. Use one method at a time.
+
+### Choose the image
+
+**Writing will erase the selected disk.** Confirm the target and back up any data first.
+
+- **Installing from this repository** — choose **Raspberry Pi OS Lite (64-bit), Debian 13 Trixie**, with Python 3.13, usually under **Raspberry Pi OS (other)**. Use the [official image archive](https://downloads.raspberrypi.com/raspios_lite_arm64/images/) if Imager changes its default. Set hostname `tts`, choose a login and enable SSH in Imager. The examples use `alex`. Use wired Ethernet if possible. Set the Wi-Fi country, SSID and password for a wireless connection. Continue with section 2 after flashing.
+- **Already have a personalised LanReader image?** Select **Use custom** and open the supplied `.img.xz` directly. Skip OS customisation and section 2. This image already contains the server. For the Ethernet appliance, open [http://tts.local:8000](http://tts.local:8000) after boot, enter its separately supplied setup code and save the device key before confirming. Keep the code and image private. Follow the image's own instructions if you need SSH access. This repository contains source code and no pairing credentials.
+
+Let Imager finish writing and verifying. Eject the drive, disconnect power and the USB programming cable, and return **BOOT to OFF** or remove J2 for normal operation. For Lite modules, insert the written card while powered down. Refit the cooling hardware, connect Ethernet and power on. Allow several minutes. If `tts.local` does not resolve, look up the IP address in your router's DHCP leases. The SPI display may remain blank until configured.
+
+## 2. Install from your PC
+
+Clone this repository or use **Code → Download ZIP** and extract it. Open the folder containing `install.sh`. Use **one** of the following options. The computer needs OpenSSH and tar. The Pi needs internet access during installation, a correct clock, sudo and at least 1 GiB free. The scripts transfer the server, panel and maintenance files. They do not flash storage or change boot settings.
+
+**Windows 10/11** — double-click **deploy.cmd** in the extracted folder. At the login prompt enter `alex@tts.local` with your actual username, or for example `alex@192.168.1.48`. If a Windows policy blocks scripts, use the manual commands below.
+
+**Linux / macOS** — in the extracted folder run
+
+```sh
+bash deploy.sh alex@tts.local
+```
+
+Check the SSH host identity before accepting the first connection. You may be prompted for a password for the upload, SSH and sudo. The helpers use `~/LanReader-setup.tar.gz` and `~/LanReader-setup/` on the Pi. Re-running replaces matching setup files and retains the installed access key.
+
+**Manual alternative** — from the folder containing the original ZIP, replace `alex` with your login and use
+
+```sh
+scp talkbox-main.zip alex@tts.local:
+ssh alex@tts.local
+```
+
+Then on the Pi run
+
+```sh
+python3 -m zipfile -e talkbox-main.zip .
+cd talkbox-main
+bash install.sh --probe
+sudo bash install.sh
+```
+
+The installer runs the probe automatically, verifies the OS, checks free space and port 8000, installs system packages, downloads hash-pinned Python wheels and the British English **Cori medium** model, and enables the service at boot. It warms up the engine and verifies a non-silent WAV through the live API. The result shows seconds generated per second of compute. Below 1× means longer passages can pause between sections.
+
+**Save the private key and URL printed at the end.** You can disconnect the Pi from the internet after installation while keeping it on the LAN. The optional display installer also needs internet for its dependencies.
+
+## 3. Listen
+
+Start with [http://tts.local:8000](http://tts.local:8000). If needed use the IPv4 URL printed at setup. Paste the key, choose **Connect**, enter a sentence and press **Read**. The browser or computer plays audio through its default sound device.
+
+| Client | Quick setup |
+| --- | --- |
+| [Browser](clients/browser/README.md) | Any current browser can use the Pi’s page. For right-click selection in Chrome or Edge, use **Load unpacked** on the extracted `clients/browser` directory. Click the extension, enter the address and key, and allow that host. Select text and choose **Read with LanReader**. |
+| [Windows](clients/windows/README.md) | On Windows 10/11 with .NET Framework 4.8, run `clients/windows/build.cmd` and open the resulting `LanReader.exe`. Paste the key and save. Close to the tray. **Ctrl+Alt+R** reads selected text, **Ctrl+Alt+C** reads the clipboard, **Ctrl+Alt+Space** pauses or resumes and **Ctrl+Alt+S** stops. Browser selection fallback may replace your clipboard. Local builds are unsigned. |
+| [Linux](clients/linux/README.md) | On Debian or Ubuntu run `bash clients/linux/install.sh --with-deps` as your desktop user. Open **LanReader** and save the URL and key. Assign desktop shortcuts for `~/.local/bin/lanreader --selection`, `--clipboard` or `--stop`. Wayland selection varies by compositor. Copy first if needed. Other distributions are covered in the client guide. |
+
+Choose whichever client you prefer. The native apps and the extension work independently. Text is sent on request in short parts. Each part returns a complete WAV. Stopping playback cancels further reading, but a request already on the Pi can finish.
+
+## 4. Optional SPI touchscreen
+
+Run `lanreaderctl probe` over SSH. Look for **installed 2048** for a 2 GiB module. The Linux total is normally smaller. The report includes storage, SPI devices, DRM outputs, framebuffers and touch candidates. It cannot identify every unconfigured SPI device.
+
+A 3.5-inch 480 × 320 panel marked **XPT2046** identifies its touch controller. The LCD controller and GPIO wiring still need confirmation before selecting an overlay.
+
+Follow the [panel setup guide](panel/README.md) after matching the actual controller, pins and driver to the panel and carrier. Once you have a dedicated framebuffer, the dashboard can show the IP address, service activity and hardware information. Tap to switch views when a supported touch device is configured. The installer deliberately leaves GPIO, SPI and overlays unchanged. A screen size alone does not identify the driver.
+
+## Operations
+
+On the Pi over SSH:
+
+```sh
+lanreaderctl status
+lanreaderctl probe
+sudo lanreaderctl test
+sudo lanreaderctl key
+```
+
+The separate command `sudo lanreaderctl rotate` replaces the key, restarts the service and prints the new key. Run it **only** to revoke existing client access. Update all clients afterwards. To collect a detailed hardware report, use `python3 /opt/lanreader/panel/probe.py --json`.
+
+- **No connection** — try the Pi’s IP address from `hostname -I`. Check that the computer is on a trusted private IPv4 network, that client isolation is off and that any firewall allows TCP 8000 from the intended clients. A guest network or VLAN may block mDNS.
+- **Setup failed** — check `df -h /opt`, `timedatectl`, DNS, apt, PyPI and Hugging Face connectivity. If verification fails, keep checksum checks enabled. Confirm you have Trixie arm64 and Python 3.13. Re-run the installer after correcting the failure.
+- **Service failed** — use `sudo systemctl status lanreader`, `sudo journalctl -u lanreader -n 50 --no-pager` and `sudo systemctl restart lanreader`. A CM4 under sustained load needs cooling and adequate power. Use `vcgencmd get_throttled` if available.
+- **Slow first playback** — run `sudo lanreaderctl test` while idle. Use one active reader at a time and try shorter selections. The engine serializes synthesis to limit memory use. Two more requests can wait. Clients can briefly compete while prefetching.
+- **Remove** — from the setup directory on the Pi run `sudo bash uninstall.sh`. It removes both services and the managed `/opt/lanreader` tree. It retains `/etc/lanreader`, downloaded setup materials, system packages and Avahi. Client removal is described in each client guide.
+
+## Trust boundary
+
+Use only on a **trusted private LAN**. The URL uses plain HTTP. The key controls access but does not encrypt it. Someone able to intercept traffic can see the text, audio and key. Do not forward this port to the internet or send sensitive text on an untrusted network. This service accepts private, link-local and loopback IPv4 sources. That can include routed networks. Restrict access further at your firewall as needed. For encryption use a properly secured HTTPS reverse proxy with a trusted certificate. To restrict the backend to the same machine, set `BIND=127.0.0.1` in `/etc/lanreader/environment` and restart the service.
+
+The service has no reading history or disk audio cache. It does not log submitted text or keys in normal operation. The page, health status, successful request count and voice name are public to eligible LAN clients. Each installation generates one shared key. See the client guides for how each stores it.
+
+### Keeping credentials private
+
+The source installer creates its own random access key on each Pi. Keep setup codes, keys, SSH files, client settings, personalised images and boot partitions outside Git. Do not paste key output or unredacted setup logs into issues. If an access key is exposed, run `sudo lanreaderctl rotate` and update every client. A leaked image pairing code also affects fresh installations of that image. Replace the compromised image before reusing it.
+
+[HTTP API and verification](API.md) · [Software and voice credits](NOTICE.md)

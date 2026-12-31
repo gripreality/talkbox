@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LanReader</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="reader.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><img src="icon.svg" width="36" alt="">LanReader</div>
+  <button class="link" id="setup" aria-controls="settings" aria-expanded="true"><span id="dot"></span><span id="state">Connect</span>
+  <svg viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m7 4v6"/></svg></button>
+</header>
+<form id="settings">
+<label hidden id="hostLabel">Server address<input id="host" value="http://tts.local:8000" type="url" spellcheck="false" autocomplete="off"></label>
+<label>Access key<input type="password" autocomplete="off" id="key" placeholder="Paste the key from your Pi" required></label>
+<div class="row"><label class="check"><input type="checkbox" id="remember">Remember on this device</label>
+<button type="submit" class="solid">Connect</button></div>
+<small>Find your key with <code>sudo lanreaderctl key</code> on the Pi.</small>
+<div role="alert" id="problem"></div></form>
+<section>
+<div class="eyebrow"><span class="bullet"></span> Cori &nbsp; / &nbsp; English (UK)</div>
+<h1>Read aloud</h1>
+<div class="paper">
+<textarea id="text" autofocus spellcheck="false" aria-label="Text to read" placeholder="Paste or type something to hear it here…" maxlength="100000"></textarea>
+<div class="row foot"><span id="count">0 characters</span><button id="clear" class="link">Clear</button></div>
+</div>
+<div class="row controls">
+<label class="speed"><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-6"/><circle cx="12" cy="14" r="1.4"/></svg>
+<select id="speed" aria-label="Reading speed"><option value=".75">0.75×</option><option value=".9">0.9×</option><option selected value="1">1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+<div class="buttons">
+<button id="stop" disabled aria-label="Stop playback" title="Stop (Esc)"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg></button>
+<button id="play" class="solid" title="Ctrl + Enter"><svg viewBox="0 0 24 24"><path id="glyph" d="M6 4v16l13-8z" fill="currentColor"/></svg><span id="verb">Read</span></button>
+</div>
+</div>
+<progress id="progress" max="1" value="0" aria-label="Reading progress"></progress>
+<div id="message" role="status" aria-live="polite">Ready for text</div>
+</section>
+<footer>Audio plays on this device. Use a trusted network for unencrypted HTTP.</footer>
+</main>
+</body>
+</html>

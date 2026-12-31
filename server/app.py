@@ -1,0 +1,122 @@
+"""LAN-only HTTP service. No user text or key in request URLs or logs."""
+import hmac
+import ipaddress
+import json
+import logging
+import os
+import threading
+from http import HTTPStatus
+from pathlib import Path
+
+from engine import Engine, NAME
+
+ROOT = Path(__file__).resolve().parent
+NETWORKS = tuple(map(ipaddress.ip_network, (
+    "127.0.0.0/8", "10.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12", "169.254.0.0/16"
+)))
+ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/style.css": ("style.css", "text/css"),
+          "/reader.js": ("reader.js", "application/javascript"),
+          "/icon.svg": ("icon.svg", "image/svg+xml")}
+
+
+class Application:
+    def __init__(self, engine, key):
+        if len(key) < 24 or not key.isascii():
+            raise RuntimeError("Missing or invalid key")
+        self.auth = ("Bearer " + key).encode("ascii")
+        self.engine = engine
+        self.requests = 0
+        self.lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(3)
+        self.web = {path: ((ROOT / "web" / name).read_bytes(), mime)
+                    for path, (name, mime) in ASSETS.items()}
+
+    def __call__(self, env, start):
+        def reply(code, data, mime="application/json"):
+            if isinstance(data, dict):
+                data = json.dumps(data).encode()
+            headers = [("Content-Type", mime), ("Content-Length", str(len(data))),
+                       ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                       ("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"),
+                       ("Content-Security-Policy", "default-src 'self'; media-src 'self' blob:; "
+                        "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")]
+            start(f"{code} {HTTPStatus(code).phrase}", headers)
+            return [data]
+
+        def error(code, message):
+            return reply(code, {"error": message})
+
+        if not any(ipaddress.ip_address(env["REMOTE_ADDR"]) in n for n in NETWORKS):
+            return error(403, "Private IPv4 clients only")
+        path = env["PATH_INFO"]
+        if env["REQUEST_METHOD"] == "GET":
+            if path in self.web:
+                return reply(200, *self.web[path])
+            if path == "/health":
+                return reply(200, dict(status="ok", voice=NAME, requests=self.requests,
+                                        busy=self.lock.locked()))
+            if path == "/voices":
+                return reply(200, {"voices": [NAME]})
+            if path == "/session":
+                if hmac.compare_digest(env.get("HTTP_AUTHORIZATION", "").encode(), self.auth):
+                    return reply(200, {"voice": NAME})
+                return error(401, "Check the access key")
+        if path != "/v1/audio/speech":
+            return error(404, "Not found")
+        if env["REQUEST_METHOD"] != "POST":
+            return error(405, "POST required")
+        if not hmac.compare_digest(env.get("HTTP_AUTHORIZATION", "").encode(), self.auth):
+            return error(401, "Check the access key")
+        if env.get("CONTENT_TYPE", "").split(";")[0].lower().strip() != "application/json":
+            return error(415, "Use application/json")
+        size = int(env.get("CONTENT_LENGTH") or 0)
+        if not 0 < size <= 16384:
+            return error(413, "Expected 1 to 16384 bytes")
+        try:
+            data = json.loads(env["wsgi.input"].read(size).decode("utf8"))
+            if not isinstance(data, dict):
+                raise ValueError
+            text = data.get("input")
+            if not isinstance(text, str) or not text.strip() or len(text) > 1500:
+                return error(400, "Expected 1 to 1500 characters of input")
+            text.encode("utf8")
+            speed = data.get("speed", 1.0)
+            if type(speed) not in (float, int) or not 0.75 <= speed <= 1.5:
+                return error(400, "Speed must be 0.75 to 1.50")
+            if data.get("response_format", "wav") != "wav":
+                return error(400, "Only WAV is available")
+            if data.get("voice", NAME) not in (NAME, "cori", "default", "alloy"):
+                return error(400, "Only Cori is installed")
+        except (ValueError, RecursionError):
+            return error(400, "Invalid JSON or Unicode")
+        if not self.slots.acquire(False):
+            return error(429, "Reader busy. Try again shortly.")
+        try:
+            if not self.lock.acquire(timeout=60):
+                return error(503, "Reader busy. Try again shortly.")
+            try:
+                audio = self.engine.render(text.strip(), speed)
+                self.requests += 1
+            except ValueError:
+                return error(422, "Try a shorter passage with readable words")
+            except Exception as exc:
+                logging.error("Synthesis failed (%s)", type(exc).__name__)
+                return error(500, "Synthesis failed")
+            finally:
+                self.lock.release()
+            return reply(200, audio, "audio/wav")
+        finally:
+            self.slots.release()
+
+
+if __name__ == "__main__":
+    from waitress import serve
+    keyfile = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "key"
+    voice = Engine()
+    voice.render("Ready.", 1)
+    app = Application(voice, keyfile.read_text().strip())
+    serve(app, host=os.getenv("BIND", "0.0.0.0"), port=8000,
+          threads=6, connection_limit=32, channel_timeout=240,
+          max_request_header_size=8192, max_request_body_size=16385,
+          outbuf_overflow=10 * 1024 * 1024, expose_tracebacks=False)

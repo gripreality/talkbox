@@ -1,0 +1,70 @@
+#!/usr/bin/python3
+"""Local operator commands. No secrets passed through process arguments."""
+import io
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import wave
+
+key = Path('/etc/lanreader/key')
+url = 'http://127.0.0.1:8000'
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def rotate():
+    with tempfile.NamedTemporaryFile(dir=key.parent, mode='w', delete=False) as f:
+        f.write(secrets.token_urlsafe(24) + '\n')
+    os.replace(f.name, key)
+
+
+def test():
+    data = json.dumps({'input': 'Your local speech server is ready. This is a test from LanReader.'}).encode()
+    req = urllib.request.Request(url + '/v1/audio/speech', data=data, headers={
+        'Authorization': 'Bearer ' + key.read_text().strip(), 'Content-Type': 'application/json'})
+    t = time.monotonic()
+    with opener.open(req, timeout=120) as r:
+        raw = r.read()
+    elapsed = time.monotonic() - t
+    with wave.open(io.BytesIO(raw)) as w:
+        duration = w.getnframes() / w.getframerate()
+        frames = w.readframes(w.getnframes())
+        if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (22050, 1, 2) or duration < 1 or not any(frames):
+            sys.exit('Unexpected audio response')
+    print(f'Passed. Generated {duration:.2f}s of WAV in {elapsed:.2f}s ({duration/elapsed:.2f}x real time).')
+
+
+def main(arg):
+    if arg == 'probe':
+        os.execv(sys.executable, [sys.executable, '/opt/lanreader/panel/probe.py'])
+    elif arg == 'status':
+        with opener.open(url + '/health', timeout=5) as r:
+            print(r.read().decode())
+    elif arg in ('key','init','rotate','test'):
+        if os.geteuid():
+            sys.exit('Use sudo lanreaderctl ' + arg)
+        if arg == 'test':
+            test()
+            return
+        if arg == 'init':
+            if not key.exists():
+                rotate()
+            return
+        if arg == 'rotate':
+            rotate()
+            subprocess.run(['systemctl', 'restart', 'lanreader.service'], check=True)
+        print(key.read_text().strip())
+    else:
+        sys.exit('Use lanreaderctl probe|status or sudo lanreaderctl test|key|rotate')
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1] if len(sys.argv) == 2 else '')
+    except OSError as e:
+        sys.exit(f'{e}. See sudo journalctl -u lanreader -n 30')
