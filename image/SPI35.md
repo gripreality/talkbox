@@ -2,6 +2,8 @@
 
 This experimental image adds an automatic first-boot screen to the [Talkbox v1.1.0 image](https://github.com/gripreality/talkbox/releases/tag/v1.1.0). Use it only with a matching GPIO display. The standard v1.1.0 download leaves SPI disabled.
 
+> **Update required.** The v1.1.0 SPI35 image has a bug that leaves the screen blank, and it has no touch. Enable SSH before the first boot, then follow [After flashing: run the update](https://github.com/gripreality/talkbox#after-flashing-run-the-update), including the screen step.
+
 ## Check the hardware
 
 The intended panel is a 3.5-inch 480 × 320 LCD35A-style board with an ILI9486 and a 16-bit register interface over SPI0 CE0. The XPT2046 marking identifies the touch controller only. Some lookalike boards use different wiring. This build assumes the standard 40-pin Raspberry Pi layout and no competing peripherals.

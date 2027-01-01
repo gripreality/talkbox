@@ -6,6 +6,26 @@ Talkbox runs the LanReader speech server on a Raspberry Pi. Select text on a com
 
 Both images include Raspberry Pi OS Lite 64-bit, Piper, the Cori English voice, the web reader and the companion apps. Each new installation creates its own setup code and permanent device key on first boot. You can set it up offline with wired Ethernet, a DHCP router and a browser.
 
+## After flashing: run the update
+
+> **The v1.1.0 images are older than this repository. Update the box after its first boot.** The update adds the voice menu, more voices and other fixes. On the SPI35 image it also fixes a bug that leaves the 3.5-inch screen blank, and adds touch and the screen saver.
+
+The box needs internet access and SSH. SSH is off by default, so [enable it before the first boot](#flash-spi35-from-windows-and-enable-ssh). Then run this on the Pi:
+
+```sh
+mkdir -p ~/talkbox-update && cd ~/talkbox-update
+curl -fL https://github.com/gripreality/talkbox/archive/refs/heads/main.tar.gz | tar xz --strip-components=1 &&
+sudo bash update.sh
+```
+
+**With a 3.5-inch MPI3501 (LCD35-show type) screen,** run this too:
+
+```sh
+sudo python3 -B panel/mpi3501/update.py install && sudo reboot
+```
+
+The key and pairing are kept. Installations made from the current source do not need `update.sh`.
+
 ## Which image should I flash?
 
 | Image | Choose it when | Where to find the setup code |

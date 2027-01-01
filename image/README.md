@@ -4,6 +4,8 @@ This guide covers the **standard image**. For the experimental 3.5-inch GPIO dis
 
 Download **Talkbox-v1.1.0-CM4-arm64.img.zip** and **SHA256SUMS** from the [release](https://github.com/gripreality/talkbox/releases/tag/v1.1.0). GitHub’s automatically generated source archives and the client ZIP are not boot images. The device generates its own setup code and access key on first boot. No code file is distributed.
 
+> **Update after the first boot.** The v1.1.0 image is older than the repository. Follow [After flashing: run the update](https://github.com/gripreality/talkbox#after-flashing-run-the-update). It needs SSH, which you enable before the first boot.
+
 ## Flash
 
 1. Verify the ZIP against SHA256SUMS. On Windows run `Get-FileHash .\Talkbox-v1.1.0-CM4-arm64.img.zip -Algorithm SHA256`. On Linux use `sha256sum Talkbox-v1.1.0-CM4-arm64.img.zip`.
