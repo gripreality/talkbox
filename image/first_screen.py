@@ -99,11 +99,19 @@ def screen():
         return Path('/dev') / node.name
 
 
+reported = set()
+
+
 def open_touch(path=TOUCH):
     try:
         return os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-    except OSError:
+    except FileNotFoundError:
         return None  # Display-only panels work without touch.
+    except OSError as error:
+        if error.errno not in reported:
+            reported.add(error.errno)
+            print('Cannot read the touchscreen:', error.strerror, flush=True)
+        return None
 
 
 def tapped(touch, timeout):

@@ -8,6 +8,7 @@ rollback  undo install (takes effect on reboot)
 Never touches /etc/lanreader, so the device key and pairing survive.
 """
 import argparse
+import grp
 import json
 import os
 from pathlib import Path
@@ -171,6 +172,9 @@ def install(root, rotate, speed):
         replace(boot / "cmdline.txt.before-mpi3501", cmdline)
     for name, text in files.items():
         replace(root / name, text)
+    if root == Path("/"):
+        subprocess.run(["udevadm", "control", "--reload"], check=False)
+        subprocess.run(["udevadm", "trigger", "--settle", "--subsystem-match=input"], check=False)
     systemctl(root, "daemon-reload")
     if (root / "etc/systemd/system/lanreader-panel.service").exists():
         systemctl(root, "disable", "--now", "lanreader-panel.service")  # Same screen.
@@ -223,6 +227,15 @@ def wait_for_tap(seconds=15):
     return False
 
 
+def touch_allowed():
+    """The service user is only in the video group, so root access proves nothing."""
+    try:
+        info = os.stat("/dev/input/talkbox-touch")
+        return info.st_gid == grp.getgrnam("video").gr_gid and bool(info.st_mode & 0o040)
+    except (OSError, KeyError):
+        return False
+
+
 def check():
     names = [p.read_text().strip() for p in Path("/sys/class/graphics").glob("fb[0-9]*/name")]
     inputs = [p.read_text().strip() for p in Path("/sys/class/input").glob("event*/device/name")]
@@ -231,6 +244,7 @@ def check():
         ("LCD driver loaded", "fb_ili9486" in names),
         ("Touch driver loaded", "ADS7846 Touchscreen" in inputs),
         ("Touch device link", Path("/dev/input/talkbox-touch").exists()),
+        ("Screen service may read touch", touch_allowed()),
         ("Screen service", steady("talkbox-screen.service")),
         ("Speech service", active("lanreader.service")),
     ]

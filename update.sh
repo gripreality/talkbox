@@ -12,7 +12,8 @@ units=/etc/systemd/system
 voice=$(sed -n 's/^NAME = "\([A-Za-z0-9_-]*\)".*/\1/p' $base/server/engine.py)
 backup=$(mktemp -d /var/tmp/talkbox-before-update.XXXXXX)
 saved=(opt/lanreader/server opt/lanreader/panel usr/local/bin/lanreaderctl etc/systemd/system/lanreader.service)
-for f in opt/lanreader/image opt/lanreader/Clients.zip etc/systemd/system/talkbox-screen.service; do
+for f in opt/lanreader/image opt/lanreader/Clients.zip etc/systemd/system/talkbox-screen.service \
+         etc/udev/rules.d/70-talkbox-touch.rules; do
     if [[ -e /$f ]]; then saved+=("$f"); fi
 done
 tar -C / -czf "$backup/files.tar.gz" "${saved[@]}"
@@ -37,6 +38,11 @@ if [[ -f $base/image/provision.py ]]; then install -m 644 image/provision.py $ba
 if [[ -f $units/talkbox-screen.service ]]; then
     install -m 644 image/first_screen.py $base/panel/
     install -m 644 image/talkbox-screen.service $units/
+    if [[ -f /etc/udev/rules.d/70-talkbox-touch.rules ]]; then
+        install -m 644 panel/mpi3501/70-talkbox-touch.rules /etc/udev/rules.d/
+        udevadm control --reload
+        udevadm trigger --settle --subsystem-match=input
+    fi
 fi
 if [[ -f $base/Clients.zip ]]; then
     # Refresh the browser extension in the download. Keep the built Windows app.

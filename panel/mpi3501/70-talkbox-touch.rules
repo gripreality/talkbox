@@ -1,2 +1,3 @@
 # Give the screen service this touch controller only, not every input device.
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ADS7846 Touchscreen", GROUP="video", MODE="0640", SYMLINK+="input/talkbox-touch"
+# ":=" is final. Raspberry Pi OS sets GROUP="input" for all input devices later, in 99-com.rules.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ADS7846 Touchscreen", GROUP:="video", MODE:="0640", SYMLINK+="input/talkbox-touch"
