@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $options = @()
 if (Test-Path -LiteralPath $Key) { $options = @('-i', $Key, '-o', 'IdentitiesOnly=yes') }
 $files = @('panel/mpi3501/update.py', 'panel/mpi3501/talkbox-mpi3501.dts',
-           'panel/mpi3501/70-talkbox-touch.rules', 'image/first_screen.py',
+           'panel/mpi3501/70-talkbox-touch.rules', 'image/first_screen.py', 'panel/dashboard.py',
            'image/talkbox-screen.service') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" } }
 

@@ -47,6 +47,17 @@ class PanelTests(unittest.TestCase):
             dashboard.write_frame(file.fileno(), image, shape)
             self.assertEqual(os.pread(file.fileno(), 8, 646 + 638), bytes.fromhex("00f8 00000000 00f8"))
 
+    def test_fbtft_geometry(self):
+        # Values set by drivers/staging/fbtft/fbtft-core.c for the 3.5 inch panel.
+        def fixed(name):
+            return struct.pack("@16sLIIIIHHHI", name, 0, 307200, 0, 0, 2, 0, 0, 0, 960)
+        var = struct.pack("@21I", 480, 320, 480, 320, 0, 0, 16, 0,
+                          11, 5, 0, 5, 6, 0, 0, 5, 0, 0, 0, 0, 1)
+        self.assertEqual(dashboard.layout(fixed(b"fb_ili9486"), var),
+                         (480, 320, "RGB565", 0, 960, 960))
+        with self.assertRaises(ValueError):
+            dashboard.layout(fixed(b"other"), var)
+
     def test_dashboard(self):
         for size in [(480, 320), (240, 320), (320, 240)]:
             for info in [True, False]:

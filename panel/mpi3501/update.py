@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = Path(__file__).resolve().parent
 OVERLAY = "talkbox-mpi3501"
@@ -34,7 +35,7 @@ STATE = "var/lib/talkbox-mpi3501.json"
 
 def source(name):
     """Find a payload file in the upload bundle or in a source checkout."""
-    for folder in (HERE, HERE.parents[1] / "image"):
+    for folder in (HERE, HERE.parents[1] / "image", HERE.parents[1] / "panel"):
         if (folder / name).is_file():
             return (folder / name).read_text(encoding="utf-8")  # Normalises CRLF.
     raise RuntimeError(f"Missing {name}. Copy the whole update folder.")
@@ -84,6 +85,16 @@ def systemctl(root, *args, check=True):
 
 def active(unit):
     return subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode == 0
+
+
+def steady(unit):
+    """Active with the same process after longer than RestartSec, so crash loops fail."""
+    def pid():
+        return subprocess.run(["systemctl", "show", "-P", "MainPID", unit],
+                              capture_output=True, text=True).stdout.strip()
+    first = pid()
+    time.sleep(8)
+    return first not in ("", "0") and pid() == first and active(unit)
 
 
 def preflight(root):
@@ -136,13 +147,18 @@ def install(root, rotate, speed):
     overlay = compile_overlay()
     boot = root / "boot/firmware"
     files = {f"{PANEL}/first_screen.py": source("first_screen.py"),
+             f"{PANEL}/dashboard.py": source("dashboard.py"),
              UNIT: source("talkbox-screen.service"),
              RULE: source("70-talkbox-touch.rules")}
     runtime(root)
     config, cmdline = (boot / "config.txt").read_text(), (boot / "cmdline.txt").read_text()
     state = root / STATE
-    if not state.exists():  # Keep the original state if install is run again.
-        old = {n: (root / n).read_text() if (root / n).is_file() else None for n in files}
+    old = {n: (root / n).read_text() if (root / n).is_file() else None for n in files}
+    if state.exists():  # Keep the original state, adding files new to this version.
+        saved = json.loads(state.read_text())
+        saved["files"] = old | saved["files"]
+        replace(state, json.dumps(saved))
+    else:
         replace(state, json.dumps({
             "files": old,
             "tokens": [t for t in TOKENS if t not in cmdline.split()],
@@ -157,6 +173,7 @@ def install(root, rotate, speed):
     if (root / "etc/systemd/system/lanreader-panel.service").exists():
         systemctl(root, "disable", "--now", "lanreader-panel.service")  # Same screen.
     systemctl(root, "enable", "talkbox-screen.service")
+    systemctl(root, "restart", "talkbox-screen.service")
     replace(root / DTBO, overlay)
     replace(boot / "cmdline.txt", edit_cmdline(cmdline, add=TOKENS))
     replace(boot / "config.txt", edit_config(config, rotate, speed))
@@ -198,7 +215,7 @@ def check():
         ("LCD driver loaded", "fb_ili9486" in names),
         ("Touch driver loaded", "ADS7846 Touchscreen" in inputs),
         ("Touch device link", Path("/dev/input/talkbox-touch").exists()),
-        ("Screen service", active("talkbox-screen.service")),
+        ("Screen service", steady("talkbox-screen.service")),
         ("Speech service", active("lanreader.service")),
     ]
     for label, good in results:

@@ -54,11 +54,13 @@ def local_address():
 
 def layout(fixed, variable):
     # Parse prefixes of linux/fb.h's fb_{fix,var}_screeninfo using native ABI padding.
-    _, _, length, kind, _, visual, _, _, _, stride = struct.unpack_from("@16sLIIIIHHHI", fixed)
+    name, _, length, kind, _, visual, _, _, _, stride = struct.unpack_from("@16sLIIIIHHHI", fixed)
     w, h, vw, vh, x, y, bpp, gray, *fields = struct.unpack_from("@21I", variable)
     offsets = tuple(fields[:9:3])
     lengths = tuple(fields[1:9:3])
-    if (kind, visual, gray, fields[-1]) != (0, 2, 0, 0) or any(fields[2:9:3]):
+    # fbtft drivers (fb_ili9486 and others) always set nonstd=1 on ordinary RGB565.
+    nonstd = 0 if name.startswith(b"fb_") and fields[-1] == 1 else fields[-1]
+    if (kind, visual, gray, nonstd) != (0, 2, 0, 0) or any(fields[2:9:3]):
         raise ValueError("Need standard packed true-colour framebuffer pixels.")
     if bpp == 16 and lengths == (5, 6, 5) and offsets in ((11, 5, 0), (0, 5, 11)):
         fmt = "RGB565" if offsets[0] == 11 else "BGR565"

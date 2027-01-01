@@ -20,7 +20,7 @@ class UpdateTest(unittest.TestCase):
             (boot / "overlays").mkdir(parents=True)
             panel = root / update.PANEL
             panel.mkdir(parents=True)
-            (panel / "dashboard.py").touch()
+            (panel / "dashboard.py").write_text("old dashboard")
             if old_screen:
                 (panel / "first_screen.py").write_text("old")
             (boot / "config.txt").write_text(config)
