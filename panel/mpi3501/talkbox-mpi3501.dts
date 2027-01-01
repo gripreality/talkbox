@@ -1,0 +1,96 @@
+// 3.5-inch 320x480 SPI panel (MPI3501 / LCD35-show family, sold by Treedix and others).
+// ILI9486 behind a 16-bit shift register on SPI0 CE0, XPT2046 touch on SPI0 CE1.
+// Wiring and controller register values match the vendor's tft35a overlay.
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&spidev0>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@1 {
+		target = <&spidev1>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@2 {
+		target = <&gpio>;
+		__overlay__ {
+			talkbox_lcd_pins: talkbox_lcd_pins {
+				brcm,pins = <24 25>;
+				brcm,function = <1>; /* output */
+			};
+			talkbox_touch_pins: talkbox_touch_pins {
+				brcm,pins = <17>;
+				brcm,function = <0>; /* input */
+				brcm,pull = <2>; /* pull-up, PENIRQ is open drain */
+			};
+		};
+	};
+
+	fragment@3 {
+		target = <&spi0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			talkbox_lcd: display@0 {
+				compatible = "ilitek,ili9486";
+				reg = <0>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&talkbox_lcd_pins>;
+				spi-max-frequency = <16000000>;
+				txbuflen = <32768>;
+				rotate = <90>;
+				bgr;
+				fps = <30>;
+				buswidth = <8>;
+				regwidth = <16>;
+				reset-gpios = <&gpio 25 1>; /* active low */
+				dc-gpios = <&gpio 24 0>;
+				debug = <0>;
+				/* 0x01000000 | command, data... or 0x02000000 | delay ms */
+				init = <0x10000f1 0x36 0x04 0x00 0x3c 0x0f 0x8f
+					0x10000f2 0x18 0xa3 0x12 0x02 0xb2 0x12 0xff 0x10 0x00
+					0x10000f8 0x21 0x04
+					0x10000f9 0x00 0x08
+					0x1000036 0x08
+					0x10000b4 0x00
+					0x10000c1 0x41
+					0x10000c5 0x00 0x91 0x80 0x00
+					0x10000e0 0x0f 0x1f 0x1c 0x0c 0x0f 0x08 0x48 0x98
+						  0x37 0x0a 0x13 0x04 0x11 0x0d 0x00
+					0x10000e1 0x0f 0x32 0x2e 0x0b 0x0d 0x05 0x47 0x75
+						  0x37 0x06 0x10 0x03 0x24 0x20 0x00
+					0x100003a 0x55
+					0x1000011
+					0x1000036 0x28
+					0x20000ff
+					0x1000029>;
+			};
+
+			talkbox_touch: touchscreen@1 {
+				compatible = "ti,ads7846"; /* register compatible with XPT2046 */
+				reg = <1>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&talkbox_touch_pins>;
+				spi-max-frequency = <2000000>;
+				interrupts = <17 2>; /* falling edge */
+				interrupt-parent = <&gpio>;
+				pendown-gpio = <&gpio 17 1>; /* active low */
+				ti,x-plate-ohms = /bits/ 16 <60>;
+				ti,pressure-max = /bits/ 16 <255>;
+			};
+		};
+	};
+
+	__overrides__ {
+		speed = <&talkbox_lcd>,"spi-max-frequency:0";
+		rotate = <&talkbox_lcd>,"rotate:0";
+	};
+};

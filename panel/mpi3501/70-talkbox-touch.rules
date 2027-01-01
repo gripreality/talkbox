@@ -1,0 +1,2 @@
+# Give the screen service this touch controller only, not every input device.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="ADS7846 Touchscreen", GROUP="video", MODE="0640", SYMLINK+="input/talkbox-touch"

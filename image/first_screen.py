@@ -1,15 +1,20 @@
-"""SPI-only edition. Display the temporary code only during active pairing."""
+"""SPI panel screen. Shows the temporary code only during active pairing. Tap for device info."""
+import os
 from pathlib import Path
 import re
+import select
 import signal
 import time
 
 from PIL import Image, ImageDraw, ImageFont
-from dashboard import (FONT_DIR, font, inspect, local_address, request_status,
-                       write_frame)
+from dashboard import (EVENT, FONT_DIR, draw_frame, font, inspect, local_address,
+                       pressed, request_status, write_frame)
+from probe import board_mib, revision
 
 NOTICE = Path("/etc/issue.d/90-talkbox.issue")
 SIZE = (480, 320)
+TOUCH = Path('/dev/input/talkbox-touch')  # Created by 70-talkbox-touch.rules
+DETAILS_SECONDS = 20
 
 
 def setup_code(status, path=NOTICE):
@@ -47,7 +52,9 @@ def render(address, status, code):
     if pairing and code:
         d.text((240, 180), 'Setup code  •  Enter both lines together', font=font(18, False),
                fill=muted, anchor='mm')
-        face = ImageFont.truetype(str(FONT_DIR / 'DejaVuSansMono-Bold.ttf'), 37)
+        mono = FONT_DIR / 'DejaVuSansMono-Bold.ttf'
+        # The standard image has no mono font. 30 pt Sans Bold fits the widest code.
+        face = ImageFont.truetype(str(mono), 37) if mono.is_file() else font(30, True)
         for y, part in [(222, code[:15]), (268, code[15:])]:
             d.text((240, y), part, font=face, fill=mint, anchor='mm')
     else:
@@ -67,6 +74,26 @@ def screen():
         return Path('/dev') / node.name
 
 
+def open_touch(path=TOUCH):
+    try:
+        return os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return None  # Display-only panels work without touch.
+
+
+def tapped(touch, timeout):
+    """Wait up to timeout seconds. True on a tap. Raises OSError if touch disappears."""
+    if touch is None:
+        time.sleep(timeout)
+        return False
+    if not select.select([touch], [], [], timeout)[0]:
+        return False
+    events = os.read(touch, EVENT.size * 64)
+    if not events:
+        raise OSError('Touch device removed')
+    return pressed(events)
+
+
 def stop(*_):
     raise SystemExit
 
@@ -81,14 +108,33 @@ def main():
         if shape[:2] != SIZE:
             raise ValueError('Expected landscape ILI9486')
         last = None
+        touch = None
+        ram = board_mib(revision())
+        details_until = debounce = next_poll = 0
         try:
             while True:
-                status = request_status()
-                data = (local_address(), status, setup_code(status))
+                now = time.monotonic()
+                if now >= next_poll:
+                    touch = open_touch() if touch is None else touch
+                    status = request_status()
+                    address, code = local_address(), setup_code(status)
+                    next_poll = now + 1
+                details = now < details_until
+                data = (address, status, code, details)
                 if data != last:
-                    write_frame(fd, render(*data), shape)
+                    frame = (draw_frame(SIZE, status, address, True, True, ram) if details
+                             else render(address, status, code))
+                    write_frame(fd, frame, shape)
                     last = data
-                time.sleep(1)
+                try:
+                    tap = tapped(touch, max(0, next_poll - time.monotonic()))
+                except OSError:
+                    os.close(touch)
+                    touch, tap = None, False
+                now = time.monotonic()
+                if tap and now >= debounce:
+                    details_until = 0 if now < details_until else now + DETAILS_SECONDS
+                    debounce = now + .4
         finally:
             write_frame(fd, Image.new('RGB', SIZE), shape)
 

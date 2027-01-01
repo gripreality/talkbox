@@ -216,6 +216,8 @@ Choose whichever client you prefer. The native apps and the extension work indep
 
 ## 4. Optional SPI touchscreen
 
+**Treedix or another 3.5-inch panel that uses `LCD35-show`** - update an installed box in place, with touch, using the [MPI3501 guide](panel/mpi3501/README.md). The other instructions in this section do not apply.
+
 **SPI35 users** already have a display service. Do not enable the separate dashboard on the same screen. Use the [SPI35 guide](image/SPI35.md) for troubleshooting. The following instructions cover the standard image and source installation.
 
 Run `lanreaderctl probe` over SSH. Look for **installed 2048** for a 2 GiB module. The Linux total is normally smaller. The report includes storage, SPI devices, DRM outputs, framebuffers and touch candidates. It cannot identify every unconfigured SPI device.

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -39,6 +40,29 @@ class ScreenTest(unittest.TestCase):
                 self.assertIsNone(ui.screen())
                 (node/'device').symlink_to('spi0.0')
                 self.assertEqual(ui.screen(),Path('/dev/fb1'))
+
+    def test_touch(self):
+        self.assertIsNone(ui.open_touch(Path('/nonexistent')))
+        self.assertFalse(ui.tapped(None, 0))
+        r, w = os.pipe()
+        try:
+            self.assertFalse(ui.tapped(r, 0))
+            os.write(w, dashboard.EVENT.pack(0, 1, 1, 0x14a, 1))
+            self.assertTrue(ui.tapped(r, 0))
+            os.write(w, dashboard.EVENT.pack(0, 1, 1, 0x14a, 0))
+            self.assertFalse(ui.tapped(r, 0))
+            os.close(w)
+            w = None
+            with self.assertRaises(OSError):
+                ui.tapped(r, 0)
+        finally:
+            os.close(r)
+            if w is not None:
+                os.close(w)
+
+    def test_code_fits_without_mono_font(self):
+        face = dashboard.font(30, True)
+        self.assertLess(face.getlength('pair-' + 'W' * 10), 444)
 
 if __name__=='__main__':
     unittest.main()
