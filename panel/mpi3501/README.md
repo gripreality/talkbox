@@ -17,6 +17,10 @@ For a 320 x 480 resistive SPI panel whose instructions say to run `LCD35-show`. 
 
 Fit the panel with power disconnected, aligned to pin 1. The carrier must not use these pins for anything else.
 
+The back of a matching panel reads `3.5" RPI Display`, `480*320 Pixel 16bit` and `XPT2046 Touch Controller`. Press it down until no header pins show below the socket. On a compact CM4 carrier the Ethernet jack can hold it up. Cover the jack's metal top with insulating tape, and use a 2x13 or 2x20 stacking header if the panel still cannot seat.
+
+Confirmed working on a CM4 Rev 1.0 with a compact carrier and a Treedix panel.
+
 ## Update from Windows
 
 From the repository folder, with SSH already enabled on the box:
@@ -39,6 +43,8 @@ From a checkout of this repository: `sudo python3 -B panel/mpi3501/update.py ins
 The screen shows the address, setup code or status. Tap anywhere for device information. It returns by itself after 20 seconds, or on a second tap. No calibration is needed because position is ignored.
 
 ## If it stays white or blank
+
+Shut down, disconnect power and check the seating first. Touch can work while a partly seated panel stays blank.
 
 Run the check. If the LCD driver is loaded but the screen is white, check the seating and pin 1 alignment, then try a slower clock: `sudo python3 -B talkbox-screen-update/update.py install --speed 8000000` and reboot. A panel with a different controller needs a different driver.
 
