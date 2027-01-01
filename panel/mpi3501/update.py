@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 import re
+import select
+import struct
 import subprocess
 import sys
 import tempfile
@@ -207,6 +209,20 @@ def rollback(root):
     print("Rolled back. Reboot to finish.")
 
 
+def wait_for_tap(seconds=15):
+    """Read the controller directly, so this works whatever the screen shows."""
+    event = struct.Struct("@llHHi")
+    with open("/dev/input/talkbox-touch", "rb", buffering=0) as device:
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            if select.select([device], [], [], left)[0]:
+                data = device.read(event.size * 64)
+                if any((kind, code, value) == (1, 0x14A, 1)
+                       for _, _, kind, code, value in event.iter_unpack(data)):
+                    return True
+    return False
+
+
 def check():
     names = [p.read_text().strip() for p in Path("/sys/class/graphics").glob("fb[0-9]*/name")]
     inputs = [p.read_text().strip() for p in Path("/sys/class/input").glob("event*/device/name")]
@@ -218,6 +234,12 @@ def check():
         ("Screen service", steady("talkbox-screen.service")),
         ("Speech service", active("lanreader.service")),
     ]
+    if results[3][1] and sys.stdin.isatty():
+        print("Tap the screen now (15 seconds)", flush=True)
+        try:
+            results.append(("Screen tap received", wait_for_tap()))
+        except PermissionError:
+            print("Run with sudo to test touch.")
     for label, good in results:
         print(f"{'ok  ' if good else 'FAIL'}  {label}")
     if all(good for _, good in results):

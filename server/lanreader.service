@@ -11,6 +11,8 @@ DynamicUser=yes
 LoadCredential=key:/etc/lanreader/key
 Environment=MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 EnvironmentFile=-/etc/lanreader/environment
+StateDirectory=lanreader
+StateDirectoryMode=0700
 ExecStart=/opt/lanreader/venv/bin/python /opt/lanreader/server/app.py
 Restart=on-failure
 RestartSec=4

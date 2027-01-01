@@ -47,3 +47,4 @@ textarea{padding:14px;font-size:17px;height:25vh}.foot{margin:0 14px}.controls{m
 }
 #problem:not(:empty){color:#a43714;margin-top:8px}
 #claim{padding:16px;background:white;border:1px solid var(--green);border-radius:12px;margin-top:14px}#generated{font:16px monospace}#clients:not([hidden]){display:block;color:var(--green);margin-bottom:12px}
+.eyebrow select{letter-spacing:inherit;text-transform:inherit;font-weight:inherit;padding:4px 2px;max-width:100%}.eyebrow select:disabled{opacity:1;appearance:none}.eyebrow:focus-within{outline:3px solid #50bcae;outline-offset:3px;border-radius:6px}

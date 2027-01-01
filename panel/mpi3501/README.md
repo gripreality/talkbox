@@ -42,6 +42,10 @@ From a checkout of this repository: `sudo python3 -B panel/mpi3501/update.py ins
 
 The screen shows the address, setup code or status. Tap anywhere for device information. It returns by itself after 20 seconds, or on a second tap. No calibration is needed because position is ignored.
 
+After five minutes without a tap or any reading, the screen goes black apart from a dim clock that moves. A tap or a new reading wakes it. To change the delay, put `SCREEN_IDLE=600` (seconds, `0` for never) in `/etc/lanreader/environment` and run `sudo systemctl restart talkbox-screen`. The backlight stays on, because most of these panels have no control for it.
+
+`check` asks for a tap and reports whether the touch controller received it.
+
 ## If it stays white or blank
 
 Shut down, disconnect power and check the seating first. Touch can work while a partly seated panel stays blank.

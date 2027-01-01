@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Local operator commands. No secrets passed through process arguments."""
+import hashlib
 import io
 import json
 import os
@@ -34,22 +35,95 @@ def test():
     with wave.open(io.BytesIO(raw)) as w:
         duration = w.getnframes() / w.getframerate()
         frames = w.readframes(w.getnframes())
-        if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (22050, 1, 2) or duration < 1 or not any(frames):
+        if (w.getnchannels(), w.getsampwidth()) != (1, 2) or duration < 1 or not any(frames):
             sys.exit('Unexpected audio response')
     print(f'Passed. Generated {duration:.2f}s of WAV in {elapsed:.2f}s ({duration/elapsed:.2f}x real time).')
 
 
-def main(arg):
+REPO = 'https://huggingface.co'
+REVISION = 'rhasspy/piper-voices', '8d2c956a41f53fda9e69322732b123196795ab29'
+
+
+def catalogue():
+    sys.path.insert(0, '/opt/lanreader/server')
+    sys.dont_write_bytecode = True
+    import voices
+    return voices
+
+
+def download(name, folder):
+    """Fetch one voice at a pinned revision. Check every byte before installing it."""
+    locale, person, quality = name.split('-')
+    path = f'{locale[:2]}/{locale}/{person}/{quality}'
+    repo, revision = REVISION
+    with urllib.request.urlopen(f'{REPO}/api/models/{repo}/tree/{revision}/{path}', timeout=30) as r:
+        listing = {row['path'].rsplit('/', 1)[1]: row for row in json.load(r)}
+    ready = []
+    try:
+        # The .json goes last. A voice counts as installed only when both files exist.
+        for file in (name + '.onnx', name + '.onnx.json'):
+            row = listing[file]
+            large = row.get('lfs')
+            check = hashlib.sha256() if large else hashlib.sha1(b'blob %d\0' % row['size'])
+            part = folder / (file + '.part')
+            ready.append((part, folder / file))
+            print(f"Downloading {file} ({row['size'] / 1e6:.1f} MB)", flush=True)
+            with urllib.request.urlopen(f'{REPO}/{repo}/resolve/{revision}/{path}/{file}', timeout=60) as r, \
+                    part.open('wb') as out:
+                while block := r.read(1 << 20):
+                    check.update(block)
+                    out.write(block)
+            if check.hexdigest() != (large['oid'] if large else row['oid']):
+                sys.exit(f'{file} failed its checksum. Nothing was installed.')
+            part.chmod(0o644)
+        for part, target in ready:
+            os.replace(part, target)
+    finally:
+        for part, _ in ready:
+            part.unlink(missing_ok=True)
+
+
+def voice(choice):
+    voices = catalogue()
+    name = voices.CATALOG[choice][0] if choice in voices.CATALOG else choice
+    if name not in voices.installed():
+        if choice not in voices.CATALOG:
+            sys.exit('Unknown voice. Run lanreaderctl voices for the list.')
+        download(name, voices.FOLDER)
+    req = urllib.request.Request(url + '/voice', data=json.dumps({'voice': name}).encode(), headers={
+        'Authorization': 'Bearer ' + key.read_text().strip(), 'Content-Type': 'application/json'})
+    with opener.open(req, timeout=120) as r:
+        print('Now using', voices.label(json.load(r)['voice']))
+
+
+def list_voices():
+    voices = catalogue()
+    have = voices.installed()
+    with opener.open(url + '/health', timeout=5) as r:
+        current = json.load(r)['voice']
+    for short, (name, title, about) in voices.CATALOG.items():
+        state = 'active' if name == current else 'installed' if name in have else ''
+        print(f'{short:12} {about:10} {state}')
+    for name in sorted(set(have) - {row[0] for row in voices.CATALOG.values()}):
+        print(name, 'active' if name == current else 'installed')
+
+
+def main(arg, choice=None):
     if arg == 'probe':
         os.execv(sys.executable, [sys.executable, '/opt/lanreader/panel/probe.py'])
     elif arg == 'status':
         with opener.open(url + '/health', timeout=5) as r:
             print(r.read().decode())
-    elif arg in ('key','init','rotate','test'):
+    elif arg == 'voices':
+        list_voices()
+    elif arg in ('key','init','rotate','test','voice'):
         if os.geteuid():
             sys.exit('Use sudo lanreaderctl ' + arg)
         if arg == 'test':
             test()
+            return
+        if arg == 'voice':
+            voice(choice)
             return
         if arg == 'init':
             if not key.exists():
@@ -60,11 +134,12 @@ def main(arg):
             subprocess.run(['systemctl', 'restart', 'lanreader.service'], check=True)
         print(key.read_text().strip())
     else:
-        sys.exit('Use lanreaderctl probe|status or sudo lanreaderctl test|key|rotate')
+        sys.exit('Use lanreaderctl probe|status|voices or sudo lanreaderctl test|key|rotate|voice NAME')
 
 
 if __name__ == '__main__':
     try:
-        main(sys.argv[1] if len(sys.argv) == 2 else '')
+        args = sys.argv[1:]
+        main(*args if len(args) == (2 if args[:1] == ['voice'] else 1) else [''])
     except OSError as e:
         sys.exit(f'{e}. See sudo journalctl -u lanreader -n 30')

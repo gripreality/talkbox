@@ -4,6 +4,7 @@ After=lanreader-init.service lanreader.service
 
 [Service]
 DynamicUser=yes
+EnvironmentFile=-/etc/lanreader/environment
 SupplementaryGroups=video
 ExecStart=/usr/bin/python3 -B /opt/lanreader/panel/first_screen.py
 Restart=on-failure

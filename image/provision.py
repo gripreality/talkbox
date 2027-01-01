@@ -95,10 +95,16 @@ def provision(action, root=Path("/")):
         code = setup.read_text(encoding="ascii").strip()
         if not re.fullmatch(r"pair-[A-Za-z0-9_-]{22,80}", code):
             raise RuntimeError("Invalid setup credential")
+    try:
+        host = (root / "etc/hostname").read_text(encoding="ascii").strip()
+    except OSError:
+        host = ""
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,63}", host):
+        host = "tts"
     instructions = (
         "\nTalkBox  |  First connection\n"
-        "Open http://tts.local:8000/ on a computer on your trusted LAN.\n"
-        "If needed, use the box's IP address in place of tts.local.\n"
+        f"Open http://{host}.local:8000/ on a computer on your trusted LAN.\n"
+        f"If needed, use the box's IP address in place of {host}.local.\n"
         f"One-time pairing code    {code}\n"
         "Keep this code private. Save the permanent key when prompted.\n\n"
     )

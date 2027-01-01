@@ -6,11 +6,13 @@ import sys
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import wave
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'server'))
-from app import Application, Engine
+import app as service
+from app import Application, Engine, saved_voice
 
 KEY = secrets.token_urlsafe(24)
 
@@ -93,6 +95,69 @@ class TestPairing(WsgiTest):
         for invalid in ('pair-short', 'wrong-' + KEY, self.code + 'é'):
             with self.assertRaises(RuntimeError):
                 Application(None, KEY, invalid, self.state)
+
+
+class FakeEngine:
+    def __init__(self, name):
+        self.name = name
+
+    def render(self, text, speed):
+        return b'RIFF'
+
+
+class TestVoices(WsgiTest):
+    NAMES = ['en_GB-cori-medium', 'en_US-ryan-medium']
+
+    def setUp(self):
+        state = tempfile.TemporaryDirectory()
+        self.addCleanup(state.cleanup)
+        self.state = Path(state.name)
+        mock = patch.object(service, 'installed', return_value=self.NAMES)
+        mock.start()
+        self.addCleanup(mock.stop)
+        self.code = 'pair-' + secrets.token_urlsafe(18)
+        self.app = Application(FakeEngine(self.NAMES[0]), KEY, self.code, self.state)
+        self.app.load = FakeEngine
+
+    def health(self):
+        return json.loads(self.send(path='/health')[1])
+
+    def test_switch_and_persist(self):
+        self.assertEqual(saved_voice(self.state), self.NAMES[0])
+        self.assertEqual(self.send({'voice': self.NAMES[1]}, path='/voice')[0], 200)
+        self.assertEqual(self.health()['voice'], self.NAMES[1])
+        self.assertEqual(saved_voice(self.state), self.NAMES[1])
+        listing = json.loads(self.send(path='/voices', key='')[1])
+        self.assertEqual(listing['current'], self.NAMES[1])
+        self.assertEqual(listing['labels'][self.NAMES[1]], 'Ryan / English (US)')
+        self.assertEqual(self.send({'input': 'x', 'voice': 'cori'})[0], 400)
+        for name in ('ryan', 'default', self.NAMES[1]):
+            self.assertEqual(self.send({'input': 'x', 'voice': name})[0], 200)
+        (self.state / 'voice').write_text('../../etc/passwd')
+        self.assertEqual(saved_voice(self.state), self.NAMES[0])
+
+    def test_rejected(self):
+        for name in ('../key', 'en_US-amy-medium', None, 3, ''):
+            self.assertEqual(self.send({'voice': name}, path='/voice')[0], 400)
+        self.assertEqual(self.send({'voice': self.NAMES[1]}, path='/voice', key='bad')[0], 401)
+        self.assertEqual(self.send({'voice': self.NAMES[1]}, path='/voice', key=self.code)[0], 401)
+
+    def test_failed_load_keeps_old_voice(self):
+        def broken(name):
+            raise OSError
+        self.app.load = broken
+        with self.assertLogs(level='ERROR'):
+            self.assertEqual(self.send({'voice': self.NAMES[1]}, path='/voice')[0], 500)
+        self.assertEqual(self.health()['voice'], self.NAMES[0])
+        self.assertEqual(self.send({'input': 'x'})[0], 200)
+
+    def test_reading_finishes_pairing(self):
+        self.assertEqual(self.send({'input': 'x'}, key=self.code)[0], 401)
+        self.assertEqual(self.send({'input': 'x'}, address='127.0.0.1')[0], 200)
+        self.assertTrue(self.health()['pairing'])
+        self.assertEqual(self.send({'input': 'x'})[0], 200)
+        self.assertFalse(self.health()['pairing'])
+        self.assertEqual(self.send({}, key=self.code, path='/pair')[0], 401)
 
 
 class TestService(WsgiTest):

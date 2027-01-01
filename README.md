@@ -254,6 +254,21 @@ sudo cat /etc/lanreader/setup
 ```
 
 
+## Voices
+
+Pick an installed voice from the menu above **Read aloud** on the web page. It applies to every client and is kept across restarts and updates. To see and add voices, run this on the Pi with internet access:
+
+```sh
+lanreaderctl voices
+sudo lanreaderctl voice kristin
+```
+
+Each voice downloads once (about 63 MB) and is checked before use. Voices carry their own dataset terms, and some are non-commercial. Read the `MODEL_CARD` in [piper-voices](https://huggingface.co/rhasspy/piper-voices) before commercial use.
+
+## Update an installed box
+
+On the Pi, from an extracted copy of this repository, run `sudo bash update.sh`. It keeps the key, pairing, voices and settings, and restores the old version if the new one does not start. No reboot is needed.
+
 ## Operations
 
 On the Pi over SSH:

@@ -37,6 +37,7 @@ function finish(message, error = false, done = false) {
   $('text').readOnly = false;
   $('stop').disabled = true;
   $('play').disabled = $('speed').disabled = false;
+  $('voice').disabled = $('voice').options.length < 2;
   $('progress').value = done ? 1 : 0;
   verb('Read');
   notice(message, error);
@@ -73,6 +74,32 @@ async function request(path, key, host, options) {
     throw new Error(info.error || 'Server error ' + r.status);
   }
   return r;
+}
+async function voices(host) {
+  try {
+    const info = await (await request('/voices',token,host,{signal:AbortSignal.timeout(8000)})).json();
+    $('voice').replaceChildren(...info.voices.map(v => new Option(info.labels?.[v] || v, v)));
+    $('voice').value = info.current || info.voices[0];
+    $('voice').dataset.current = $('voice').value;
+    $('voice').disabled = !!job || info.voices.length < 2;
+  } catch (e) { $('voice').disabled = true; }
+}
+async function changeVoice() {
+  const picker = $('voice'), name = picker.value;
+  if (!token) {
+    picker.value = picker.dataset.current; expand(true); $('key').focus();
+    return notice('Enter the access key first.',true);
+  }
+  picker.disabled = $('play').disabled = true;
+  notice('Loading voice…');
+  try {
+    await request('/voice',token,base,{method:'POST',signal:AbortSignal.timeout(90000),
+      body:JSON.stringify({voice:name})});
+    picker.dataset.current = name; notice('Ready to read');
+  } catch (e) {
+    picker.value = picker.dataset.current; notice(e.message,true);
+  }
+  picker.disabled = $('play').disabled = false;
 }
 async function load(j, index) {
   try {
@@ -120,7 +147,7 @@ function read() {
   const parts = split($('text').value);
   if (!parts.length) { $('text').focus(); return notice('Add some text first.'); }
   const j = job = {parts,index:-1,controller:new AbortController(),player:new Audio(),speed:Number($('speed').value)};
-  $('text').readOnly = $('speed').disabled = true;
+  $('text').readOnly = $('speed').disabled = $('voice').disabled = true;
   $('stop').disabled = false; $('progress').value = 0;
   j.player.onended = () => advance(j);
   j.player.onerror = () => { if (job === j) finish('Invalid audio received.',true); };
@@ -165,7 +192,7 @@ async function connect(manual) {
     localStorage.removeItem('key'); sessionStorage.removeItem('key');
     if ($('remember').checked) localStorage.setItem('key', key);
     else sessionStorage.setItem('key', key);
-    connected(true); expand(false);
+    connected(true); expand(false); voices(base);
     if (!job) notice('Ready to read');
     if (waitingSelection && !job) { waitingSelection = false; read(); }
   } catch (e) {
@@ -182,10 +209,12 @@ if (!ext) {
     $('clients').hidden = !info.clients;
     if (info.pairing && !token) {
       $('keyTitle').textContent = 'Setup code or device key';
-      $('keyHint').textContent = 'Get the setup code from the HDMI login screen or TALKBOX.TXT on the boot partition. Only use a trusted LAN.';
+      $('keyHint').textContent = 'Get the setup code from the Talkbox screen, the HDMI login screen or TALKBOX.TXT on the boot partition. Only use a trusted LAN.';
     }
   }).catch(() => {});
 }
+if (!ext && !token) voices(base);
+$('voice').onchange = changeVoice;
 $('setup').onclick = () => expand($('settings').hidden);
 $('settings').onsubmit = e => { e.preventDefault(); connect(true); };
 $('play').onclick = () => { waitingSelection = false; read(); };

@@ -6,11 +6,12 @@ Default base URL `http://tts.local:8000`. The service accepts loopback, private 
 | --- | --- | --- |
 | GET / | None | Browser player |
 | GET /health | None | JSON with status, voice, busy flag and successful speech request count since startup, plus `pairing` and `clients` availability flags |
-| GET /voices | None | JSON with the voices array |
+| GET /voices | None | JSON with installed `voices`, display `labels` and the `current` voice |
+| POST /voice | Bearer device key | Switch everyone to an installed voice, e.g. `{"voice":"en_US-ryan-medium"}`. Kept across restarts |
 | GET /Clients.zip | None | Companion apps on the ready-to-flash image |
 | POST /pair | Bearer setup code | JSON with the permanent device key in `setup_key` while pairing is open |
 | GET /session | Bearer device key | JSON with the current voice. Also finishes any pending pairing |
-| POST /v1/audio/speech | Bearer | PCM WAV, 22,050 Hz, 16-bit mono |
+| POST /v1/audio/speech | Bearer | PCM WAV, 16-bit mono, 22,050 Hz for the catalogue voices. From another device, this also finishes any pending pairing |
 
 ## First connection on the public image
 
@@ -25,17 +26,17 @@ read -rsp "LanReader key: " LANREADER_KEY
 echo
 printf 'Authorization: Bearer %s\n' "$LANREADER_KEY" | curl --noproxy '*' --fail --show-error --silent \
   -H @- -H 'Content-Type: application/json' \
-  -d '{"model":"tts-1","input":"Your local reader is ready.","voice":"cori","speed":1.0,"response_format":"wav"}' \
+  -d '{"model":"tts-1","input":"Your local reader is ready.","voice":"default","speed":1.0,"response_format":"wav"}' \
   http://tts.local:8000/v1/audio/speech -o sample.wav
 unset LANREADER_KEY
 ```
 
-Open the file in your audio player. The endpoint implements a subset of the OpenAI speech request shape. There is one local voice. No OpenAI account or internet call is involved.
+Open the file in your audio player. The endpoint implements a subset of the OpenAI speech request shape. One voice is active at a time. No OpenAI account or internet call is involved.
 
 - **input** is required. Supply 1–1,500 characters of plain text. Aim for about 100 characters first, then 250–320 per request for interactive use. JSON request bodies are limited to 16 KiB.
 - **speed** defaults to 1.0 and supports 0.75–1.5.
 - **response_format** defaults to `wav`. No other format is supported. The response is a complete file per request.
-- **voice** defaults to `en_GB-cori-medium`. The aliases `cori`, `default` and `alloy` all select Cori. **model** is ignored.
+- **voice** is optional. Use `default`, `alloy` or the active voice. Anything else returns 400. Switch with POST `/voice`. **model** is ignored.
 - Do not send SSML or expect word timestamps. This is an English voice. Non-prose data, punctuation, URLs, long IDs and numbers may need cleanup for natural pronunciation.
 - No cross-origin web page access is enabled. Use the same-origin web player, the extension with the user’s server permission, or a native client.
 

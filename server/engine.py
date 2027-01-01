@@ -11,8 +11,7 @@ import numpy as np
 import onnxruntime as ort
 from piper_tts import PiperVoice, PiperConfig, SynthesisConfig
 
-NAME = "en_GB-cori-medium"
-MODEL = Path(os.getenv("VOICE_DIR", "/opt/lanreader/voice")) / (NAME + ".onnx")
+from voices import DEFAULT, FOLDER
 
 
 def segments(phones, limit=120):
@@ -26,7 +25,9 @@ def segments(phones, limit=120):
 
 
 class Engine:
-    def __init__(self):
+    def __init__(self, name=DEFAULT):
+        self.name = name
+        model = FOLDER / (name + ".onnx")
         ort.disable_telemetry_events()
         logging.getLogger("piper_tts").setLevel(logging.ERROR)
         opts = ort.SessionOptions()
@@ -34,8 +35,8 @@ class Engine:
         opts.inter_op_num_threads = 1
         opts.enable_cpu_mem_arena = False
         opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        cfg = PiperConfig.from_dict(json.loads(Path(str(MODEL) + ".json").read_text()))
-        session = ort.InferenceSession(str(MODEL), opts, providers=["CPUExecutionProvider"])
+        cfg = PiperConfig.from_dict(json.loads(Path(str(model) + ".json").read_text()))
+        session = ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
         self.voice = PiperVoice(session=session, config=cfg)
         self.rate = cfg.sample_rate
 

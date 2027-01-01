@@ -60,6 +60,19 @@ class ScreenTest(unittest.TestCase):
             if w is not None:
                 os.close(w)
 
+    def test_hostname_and_saver(self):
+        state = {'pairing': False}
+        self.assertNotEqual(ui.render('10.0.0.1', state, '', 'talkbox').tobytes(),
+                            ui.render('10.0.0.1', state, '', 'tts').tobytes())
+        ui.render('10.0.0.1', state, '', 'w' * 63)
+        for step in range(200):
+            box = ui.saver(step, '12:58 PM').getbbox()
+            self.assertTrue(box[0] >= 10 and box[2] <= 470 and box[1] >= 10 and box[3] <= 310, box)
+        with patch.dict(os.environ, {'SCREEN_IDLE': '0'}):
+            self.assertEqual(ui.idle_seconds(), 0)
+        with patch.dict(os.environ, {'SCREEN_IDLE': 'x'}):
+            self.assertEqual(ui.idle_seconds(), 300)
+
     def test_code_fits_without_mono_font(self):
         face = dashboard.font(30, True)
         self.assertLess(face.getlength('pair-' + 'W' * 10), 444)
