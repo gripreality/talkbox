@@ -263,11 +263,22 @@ lanreaderctl voices
 sudo lanreaderctl voice kristin
 ```
 
-Each voice downloads once (about 63 MB) and is checked before use. Voices carry their own dataset terms, and some are non-commercial. Read the `MODEL_CARD` in [piper-voices](https://huggingface.co/rhasspy/piper-voices) before commercial use.
+Each voice downloads once (about 63 MB) and is checked before use. This repository does not include the optional voices. Each box downloads them from their publishers. Voices carry their own dataset terms, and some, including HFC Female, are non-commercial. Read the `MODEL_CARD` in [piper-voices](https://huggingface.co/rhasspy/piper-voices) before commercial use.
 
-### Try Kitten TTS (experimental)
+### Kitten TTS (optional)
 
-`sudo bash update-kitten.sh` updates the box, adds the small [Kitten TTS](https://github.com/KittenML/KittenTTS) models (Apache-2.0) beside Piper, and prints how fast each one runs on your hardware. The voices appear in the same menu. The active voice does not change. Anything below 1x pauses during playback. Add `--large` to try the bigger models, or `--remove` to delete them all. Kitten 2 uses eSpeak phonemes here instead of its own PyTorch front end, so some words can sound slightly different from the official demo.
+`sudo bash update-kitten.sh` updates the box, adds the [Kitten 2 Pico](https://huggingface.co/KittenML/kitten-tts-2-pico) voices beside Piper and times them on your hardware. They appear in the same menu, and the active voice does not change. Use `--remove` to delete them.
+
+Speeds measured on a CM4, where anything below 1x pauses during playback:
+
+| Voice | Speed |
+| --- | --- |
+| Piper HFC Female (medium) | 1.38x |
+| Kitten 2 Pico | 1.20x |
+| Kitten 2 Nano | 0.64x |
+| Kitten 0.8 Nano | 0.61x |
+
+`--all` also installs the slower models for faster boards. Kitten 2 uses eSpeak phonemes here instead of its own PyTorch front end, so some words can differ slightly from the official demo.
 
 ## Update an installed box
 

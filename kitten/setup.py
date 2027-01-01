@@ -31,11 +31,12 @@ NAMES = ("jasper", "bella", "bruno", "luna", "hugo", "rosie", "leo", "kiki")
 NANO_SPEED = (.8, .8, .8, .8, .9, .8, .8, .8)
 MODELS = {
     "kitten2pico": ("Kitten 2 Pico", "KittenML/kitten-tts-2-pico"),
+}
+# Below real time on a CM4. Useful on faster boards.
+SLOW = {
     "kitten2nano": ("Kitten 2 Nano", "KittenML/kitten-tts-2-nano"),
     "kitten08nano": ("Kitten 0.8 Nano", "kitten-nano-en-v0_8-fp32",
                      "16092117bfe591ddcd58d078e1454603b8e1caea46f85653b2c2efae76bd883e"),
-}
-LARGE = {
     "kitten08micro": ("Kitten 0.8 Micro", "kitten-micro-en-v0_8",
                       "85faaea7511ca9d1d2f251fed0a4553bdf0d1ee046102fa60ddd8046c751f76f"),
     "kitten08mini": ("Kitten 0.8 Mini", "kitten-mini-en-v0_8",
@@ -171,7 +172,7 @@ def remove():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--large", action="store_true", help="also try the 40M and 80M models")
+    parser.add_argument("--all", action="store_true", help="also try the larger models, which pause on a CM4")
     parser.add_argument("--remove", action="store_true")
     args = parser.parse_args()
     if args.remove:
@@ -179,7 +180,7 @@ def main():
         return
     if shutil.disk_usage(voices.FOLDER).free < 500 * 1024 ** 2:
         sys.exit("Free at least 500 MB first.")
-    for model, spec in (MODELS | (LARGE if args.large else {})).items():
+    for model, spec in (MODELS | (SLOW if args.all else {})).items():
         try:
             install(model, spec)
         except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as error:

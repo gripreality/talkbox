@@ -9,3 +9,12 @@ The installer obtains the following separately. Their authors retain their respe
 - Raspberry Pi OS and Linux distribution packages through their respective repositories.
 
 The archive includes no third-party voice weights or operating system image.
+
+## Optional downloads and the 3.5-inch panel
+
+These voices are not part of this repository or its images. `lanreaderctl voice` and `update-kitten.sh` download them from their publishers when asked.
+
+- **Kitten TTS** models and voices by [KittenML](https://github.com/KittenML/KittenTTS), Apache-2.0. The 0.8 files come from the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) conversions. `server/kitten.py` follows KittenML's published inference steps.
+- The eSpeak to Kitten 2 phoneme table in `server/kitten.py` follows [misaki](https://github.com/hexgrad/misaki), Apache-2.0.
+- **Piper voices** from [piper-voices](https://huggingface.co/rhasspy/piper-voices). Each has its own dataset licence in its `MODEL_CARD`. HFC Female is CC BY-NC-SA 4.0, so it is not for commercial use.
+- The MPI3501 panel wiring and controller start-up values match the `tft35a` overlay in [LCD-show](https://github.com/goodtft/LCD-show).

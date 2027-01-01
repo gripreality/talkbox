@@ -1,7 +1,7 @@
 #!/bin/bash
 # Try Kitten TTS on an installed Talkbox. Piper, the key, pairing and the current voice stay as they are.
-#   sudo bash update-kitten.sh            install the small models and time them
-#   sudo bash update-kitten.sh --large    also try the 40M and 80M models
+#   sudo bash update-kitten.sh            install Kitten 2 Pico and time it
+#   sudo bash update-kitten.sh --all      also try the larger models, which pause on a CM4
 #   sudo bash update-kitten.sh --remove   delete every Kitten model
 set -euo pipefail
 umask 022
