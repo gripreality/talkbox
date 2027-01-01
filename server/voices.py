@@ -1,4 +1,5 @@
 """Voice names, labels and the download catalogue. Standard library only."""
+import json
 import os
 from pathlib import Path
 import re
@@ -20,13 +21,39 @@ CATALOG = {
 }
 
 
+KITTEN = re.compile(r"(kitten[a-z0-9]+)-([a-z0-9]+)")
+
+
+def kitten_parts(name):
+    """('model', 'voice') for an experimental Kitten voice, else None."""
+    match = KITTEN.fullmatch(name)
+    return match.groups() if match else None
+
+
+def kitten_meta(folder=None):
+    """{model: metadata}. meta.json is written last, so a partial install is ignored."""
+    found = {}
+    for file in sorted(((folder or FOLDER) / "kitten").glob("*/meta.json")):
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+            if all(KITTEN.fullmatch(f"{file.parent.name}-{v}") for v in data["voices"]):
+                found[file.parent.name] = data
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return found
+
+
 def installed(folder=None):
     folder = folder or FOLDER
+    kitten = [f"{model}-{voice}" for model, data in kitten_meta(folder).items() for voice in data["voices"]]
     return sorted(f.stem for f in folder.glob("*.onnx")
-                  if NAME.fullmatch(f.stem) and f.with_name(f.name + ".json").is_file())
+                  if NAME.fullmatch(f.stem) and f.with_name(f.name + ".json").is_file()) + kitten
 
 
 def label(name):
+    if parts := kitten_parts(name):
+        data = kitten_meta().get(parts[0])
+        return f"{parts[1].title()} / {data['title']}" if data else name
     match = NAME.fullmatch(name)
     if not match:
         return name

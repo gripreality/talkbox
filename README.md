@@ -265,6 +265,10 @@ sudo lanreaderctl voice kristin
 
 Each voice downloads once (about 63 MB) and is checked before use. Voices carry their own dataset terms, and some are non-commercial. Read the `MODEL_CARD` in [piper-voices](https://huggingface.co/rhasspy/piper-voices) before commercial use.
 
+### Try Kitten TTS (experimental)
+
+`sudo bash update-kitten.sh` updates the box, adds the small [Kitten TTS](https://github.com/KittenML/KittenTTS) models (Apache-2.0) beside Piper, and prints how fast each one runs on your hardware. The voices appear in the same menu. The active voice does not change. Anything below 1x pauses during playback. Add `--large` to try the bigger models, or `--remove` to delete them all. Kitten 2 uses eSpeak phonemes here instead of its own PyTorch front end, so some words can sound slightly different from the official demo.
+
 ## Update an installed box
 
 On the Pi, from an extracted copy of this repository, run `sudo bash update.sh`. It keeps the key, pairing, voices and settings, and restores the old version if the new one does not start. No reboot is needed.

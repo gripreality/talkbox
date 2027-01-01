@@ -160,6 +160,30 @@ class TestVoices(WsgiTest):
         self.assertEqual(self.send({}, key=self.code, path='/pair')[0], 401)
 
 
+class TestKitten(unittest.TestCase):
+    def test_names_and_partial_installs(self):
+        import voices
+        with tempfile.TemporaryDirectory() as d:
+            for model, body in [('kitten08nano', '{"title":"K","voices":{"luna":{}}}'), ('kittenbad', '{'),
+                                ('kittenevil', '{"title":"K","voices":{"../x":{}}}')]:
+                folder = Path(d) / 'kitten' / model
+                folder.mkdir(parents=True)
+                (folder / 'meta.json').write_text(body)
+            (Path(d) / 'kitten/kittenpart').mkdir()
+            self.assertEqual(voices.installed(Path(d)), ['kitten08nano-luna'])
+        self.assertIsNone(voices.kitten_parts('en_US-ryan-medium'))
+        self.assertIsNone(voices.kitten_parts('kitten08nano-../key'))
+
+    def test_sentences(self):
+        from kitten import SYMBOLS, sentences
+        self.assertEqual(len(SYMBOLS), 178)
+        self.assertEqual(list(sentences('Dr. Smith left. J. Doe stayed', 220)), ['Dr. Smith left.', 'J. Doe stayed.'])
+        parts = list(sentences('word ' * 200, 220))
+        self.assertTrue(all(len(p) <= 221 for p in parts))
+        self.assertEqual(sum(p.count('word') for p in parts), 200)
+        self.assertEqual(list(sentences('?! ...', 220)), [])
+
+
 class TestService(WsgiTest):
     @classmethod
     def setUpClass(cls):

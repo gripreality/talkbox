@@ -9,7 +9,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from engine import Engine
-from voices import DEFAULT, installed, label
+from voices import DEFAULT, installed, kitten_parts, label
 
 ROOT = Path(__file__).resolve().parent
 NETWORKS = tuple(map(ipaddress.ip_network, (
@@ -31,7 +31,11 @@ def saved_voice(state):
 
 
 def load(name):
-    engine = Engine(name)
+    if kitten_parts(name):
+        from kitten import KittenEngine
+        engine = KittenEngine(name)
+    else:
+        engine = Engine(name)
     engine.render("Ready.", 1)
     return engine
 

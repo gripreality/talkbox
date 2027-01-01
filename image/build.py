@@ -59,7 +59,7 @@ def stage(root, args):
     shutil.copyfile(HERE / "provision.py", app / "image/provision.py")
     for name in ["LICENSE", "NOTICE.md", "server/requirements-arm64.txt", "image/README.md"]:
         shutil.copyfile(ROOT / name, app / Path(name).name)
-    for name in ["app.py", "engine.py", "voices.py", "web/index.html", "web/reader.js", "web/icon.svg", "web/style.css"]:
+    for name in ["app.py", "engine.py", "voices.py", "kitten.py", "web/index.html", "web/reader.js", "web/icon.svg", "web/style.css"]:
         shutil.copyfile(ROOT / "server" / name, app / "server" / name)
     clients(app / "Clients.zip", args.exe)
     shutil.copyfile(app / "Clients.zip", args.out / "Talkbox-v1.1.0-Clients.zip")
